@@ -313,6 +313,11 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
  .project-name-inline .project-name-label{white-space:normal;overflow-wrap:anywhere}
  .project-tag{display:none}
 }
+.date-modes{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.undated-item{display:flex;align-items:center;gap:8px}
+.undated-item>input{width:1em;height:1em;min-height:0;flex:none;accent-color:var(--ink)}
+.undated-item.isDone .outside-name{opacity:.55}
+@media(max-width:700px){.date-modes{grid-column:1/-1}}
 </style>
 <main id="authScreen" class="auth-shell">
 <div class="auth-card">
@@ -360,7 +365,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <div class="tag-new"><input id="tagDraft" type="text" maxlength="24" autocomplete="off" aria-label="新しいカテゴリ名" placeholder="新しいカテゴリ名"><button id="attachTag" type="button">付ける</button></div>
 <button id="openTagManager" type="button" class="tag-manage-link">カテゴリを管理</button>
 </div></details></div></div>
-<label class="mode"><input id="precise" type="checkbox">日付まで指定</label>
+<div class="date-modes"><label class="mode"><input id="undated" type="checkbox">時期未定</label><label class="mode"><input id="precise" type="checkbox">日付まで指定</label></div>
 <label id="startMonth">開始月<input class="month-input" id="start" type="text" placeholder="例：2027/4" required maxlength="20" autocomplete="off"></label>
 <label id="endMonth">終了月<input class="month-input" id="end" type="text" placeholder="例：2027/9" required maxlength="20" autocomplete="off"></label>
 <label id="startDay" hidden>開始日<input id="dateStart" type="date" min="2000-01-01" max="2100-12-31" disabled></label>
@@ -371,6 +376,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 </form>
 <div class="chart-controls"><button id="mobileEditorToggle" type="button" class="primary" aria-expanded="false" aria-controls="form">＋ 予定を追加</button><label class="hide-completed"><input id="hideDone" type="checkbox" aria-controls="timeline">完了した予定を隠す</label><label class="hide-completed outside-toggle"><input id="showOutside" type="checkbox" aria-controls="outsideOpen" checked>期間外の未完了を表示</label><details id="boardHelp" class="board-help"><summary>使い方</summary><div class="board-help-panel"><ul>
 <li>名前かバーを押すと、予定を編集できます。</li>
+<li>時期が決まっていない予定は「時期未定」で追加できます。</li>
 <li class="board-help-desktop">名前を上下にドラッグすると、並べ替えられます。</li>
 <li class="board-help-desktop">バーの中央を左右にドラッグすると、長さを変えずに移動できます。端をドラッグすると、長さを変更できます。</li>
 <li class="board-help-mobile">名前を長押しして上下に動かすと、並べ替えられます。</li>
@@ -384,6 +390,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 </section>
 <p id="overlapHint" class="overlap-hint" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 <div id="boardSummary" class="board-summary" aria-label="月別の予定の重なり" hidden></div>
+<details id="undatedOpen" class="outside-open" open hidden><summary id="undatedLabel">時期未定の予定</summary><ul id="undatedList" aria-label="時期未定の予定"></ul></details>
 <details id="outsideOpen" class="outside-open" open hidden><summary id="outsideLabel">表示期間外の未完了</summary><p class="outside-drag-tip">年・月の見出しにドラッグすると、期間の長さを保ったまま移動できます。</p><ul id="outsideList" aria-label="表示期間外の未完了プロジェクト"></ul></details>
 </div>
 <footer><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
@@ -640,7 +647,7 @@ function overlapPeak(items,excludeId,start,end){
  // Among the draft months, count each other unfinished plan once per month.
  const edges=new Int16Array(end-start+2);
  for(const row of items){
-  if(row.done||row.id===excludeId||row.end<start||row.start>end)continue;
+  if(row.undated||row.done||row.id===excludeId||row.end<start||row.start>end)continue;
   ++edges[Math.max(row.start,start)-start];
   --edges[Math.min(row.end,end)-start+1];
  }
@@ -654,7 +661,7 @@ function overlapPeak(items,excludeId,start,end){
 function monthLoadSummary(items,first,months){
  const counts=Array(months).fill(0),byCategory=new Map();
  for(const row of items){
-  if(row.done||row.end<first||row.start>=first+months)continue;
+  if(row.undated||row.done||row.end<first||row.start>=first+months)continue;
   if(row.category&&!byCategory.has(row.category))byCategory.set(row.category,Array(months).fill(0));
   const group=byCategory.get(row.category);
   for(let m=Math.max(row.start,first);m<=Math.min(row.end,first+months-1);m++){
@@ -698,7 +705,7 @@ function updateOverlapHint(){
  const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&s>='2000-01-01'&&s<='2100-12-31';
  const start=exact?(validDate(d1)?monthOf(d1):null):parseMonth($('start').value);
  const end=exact?(validDate(d2)?monthOf(d2):null):parseMonth($('end').value);
- if(account&&!$('form').hidden&&(!isMobileBoard()||$('mobileEditorToggle').getAttribute('aria-expanded')==='true')&&
+ if(!$('undated').checked&&account&&!$('form').hidden&&(!isMobileBoard()||$('mobileEditorToggle').getAttribute('aria-expanded')==='true')&&
     (editing||$('name').value.trim())&&start!==null&&end!==null&&start<=end&&(!exact||d1<=d2)&&
     !rows.some(row=>row.id===editId&&row.done)){
   const peak=overlapPeak(rows,editId,start,end);
@@ -794,13 +801,15 @@ function renderCalendar(){
  for(const o of $('year').options??[])o.disabled=Number(o.value)>2101-span;
 }
 function monthOptions(start,end){$('start').value=monthInput(start);$('end').value=monthInput(end);}
-function mode(on){
- $('precise').checked=on;
- for(const id of ['startMonth','endMonth'])$(id).hidden=on;
- for(const id of ['start','end'])$(id).disabled=on;
- for(const id of ['startDay','endDay'])$(id).hidden=!on;
- for(const id of ['dateStart','dateEnd']){$(id).disabled=!on;$(id).required=on;}
+function mode(on,undated=false){
+ $('undated').checked=undated;
+ $('precise').checked=on&&!undated;$('precise').disabled=undated;
+ for(const id of ['startMonth','endMonth'])$(id).hidden=on||undated;
+ for(const id of ['start','end'])$(id).disabled=on||undated;
+ for(const id of ['startDay','endDay'])$(id).hidden=!on||undated;
+ for(const id of ['dateStart','dateEnd']){$(id).disabled=!on||undated;$(id).required=on&&!undated;}
 }
+$('undated').addEventListener('change',()=>{mode(false,$('undated').checked);updateOverlapHint();});
 function reset(focus=false){
  editId=null;keepEditView=false;endTouched=false;dayTouched=false;mode(false);
  $('dateStart').value=$('dateEnd').value='';
@@ -813,9 +822,9 @@ function reset(focus=false){
 function edit(r,{keepView=false}={}){
  if(busy||!account)return;
  keepEditView=keepView;editId=r.id;endTouched=true;dayTouched=true;$('form').classList.add('editing');
- closeTagPicker();$('name').value=r.name;$('categoryPicker').value=r.category?'existing:'+r.category:'';$('category').value='';categoryFields();setColor(r.category?pickCategoryColor(r.category):r.color);monthOptions(r.start,r.end);
- $('dateStart').value=r.dateStart||dateOf(r.start,1);$('dateEnd').value=r.dateEnd||dateOf(r.end,days(r.end));
- mode(!!r.dateStart);
+ closeTagPicker();$('name').value=r.name;$('categoryPicker').value=r.category?'existing:'+r.category:'';$('category').value='';categoryFields();setColor(r.category?pickCategoryColor(r.category):r.color);monthOptions(r.undated?year*12:r.start,r.undated?year*12:r.end);
+ $('dateStart').value=r.undated?'':r.dateStart||dateOf(r.start,1);$('dateEnd').value=r.undated?'':r.dateEnd||dateOf(r.end,days(r.end));
+ mode(!!r.dateStart,!!r.undated);
  $('save').textContent='変更を保存';$('cancel').hidden=false;$('delete').hidden=false;
  if(isMobileBoard())mobileEditor(true);
  $('name').focus();$('name').select();report('');updateOverlapHint();
@@ -1154,7 +1163,7 @@ function bindOutsidePointer(b,row){
  b.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation();}},true);
 }
 function outsideUnfinished(all,first,last){
- return all.filter(r=>!r.done&&(r.end<first||r.start>last)).sort((a,b)=>a.end-b.end||a.start-b.start);
+ return all.filter(r=>!r.undated&&!r.done&&(r.end<first||r.start>last)).sort((a,b)=>a.end-b.end||a.start-b.start);
 }
 function renderOutsideOpen(first,last){
  const details=$('outsideOpen'),list=$('outsideList'),items=outsideUnfinished(rows,first,last);
@@ -1175,10 +1184,32 @@ function renderOutsideOpen(first,last){
  });
  list.replaceChildren(...nodes);
 }
+function renderUndated(){
+ const items=rows.filter(r=>r.undated&&(!$('hideDone').checked||!r.done));
+ $('undatedOpen').hidden=!items.length;
+ $('undatedLabel').textContent='時期未定の予定（'+items.length+'件）';
+ $('undatedList').replaceChildren(...items.map(r=>{
+  const li=el('li'),b=el('button'),check=el('input'),title=el('span'),name=el('span',r.name);
+  li.className='undated-item'+(r.done?' isDone':'');
+  check.type='checkbox';check.checked=!!r.done;check.setAttribute('aria-label',r.name+'の完了');
+  check.addEventListener('change',async()=>{
+   if(busy||!account){check.checked=!!r.done;return;}
+   const done=check.checked;
+   if(await write(rows.map(x=>x.id===r.id?{...x,done}:x))){
+    render();report(r.name+(done?'を完了にしました。':'を未完了に戻しました。'));
+   }else check.checked=!!r.done;
+  });
+  b.type='button';b.setAttribute('aria-label',r.name+'の時期を編集');
+  title.className='outside-title';name.className='outside-name';title.append(name);
+  if(r.category){const tag=el('span',r.category);tag.className='outside-tag';tagColors(tag,r.category);title.append(tag);}
+  b.append(title);b.addEventListener('click',()=>edit(r));li.append(check,b);return li;
+ }));
+}
 function render(){
+ renderUndated();
  renderCalendar();refreshCategoryOptions();$('year').value=String(year);const target=$('rows');target.replaceChildren();
  const months=monthCount(),first=firstShown(),last=first+months-1;
- const inRange=rows.filter(r=>r.start<=last&&r.end>=first);
+ const inRange=rows.filter(r=>!r.undated&&r.start<=last&&r.end>=first);
  const hiddenDone=$('hideDone').checked;
  const visible=hiddenDone?inRange.filter(r=>!r.done):inRange;
  renderOutsideOpen(first,last);
@@ -1279,7 +1310,7 @@ $('dateStart').addEventListener('change',()=>{if($('dateStart').value&&(!dayTouc
 $('dateEnd').addEventListener('change',()=>{dayTouched=true;});
 $('cancel').addEventListener('click',()=>{if(!busy){const onPhone=isMobileBoard();reset(!onPhone);if(onPhone){mobileEditor(false);$('mobileEditorToggle').focus();}report('編集を取り消しました。');}});
 function outputRows(items,first,last,hideDone){
- return items.filter(row=>row.start<=last&&row.end>=first&&(!hideDone||!row.done));
+ return items.filter(row=>!row.undated&&row.start<=last&&row.end>=first&&(!hideDone||!row.done));
 }
 function renderPrintBoard(){
  const target=$('printBoard');target.replaceChildren();
@@ -1329,7 +1360,7 @@ function workbookFor(items, first=firstShown(), months=monthCount(), hideDone=$(
  }
  const month=m=>Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0');
  const table=[['プロジェクト/ToDo','開始','終了','指定単位','状態','カテゴリ'],...items.map(r=>[
-  r.name,r.dateStart||month(r.start),r.dateEnd||month(r.end),r.dateStart?'日':'月',r.done?'完了':'未完了',r.category||''
+  r.name,r.undated?'':r.dateStart||month(r.start),r.undated?'':r.dateEnd||month(r.end),r.undated?'時期未定':r.dateStart?'日':'月',r.done?'完了':'未完了',r.category||''
  ])];
  const sheetRows=table.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((value,j)=>
   '<c r="'+String.fromCharCode(65+j)+(i+1)+'" t="inlineStr"'+(i===0?' s="1"':'')+'><is><t xml:space="preserve">'+escaped(value)+'</t></is></c>'
@@ -1388,10 +1419,10 @@ $('excel').addEventListener('click',()=>{
 
 $('form').addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;
- const name=$('name').value.trim(),exact=$('precise').checked;
+ const name=$('name').value.trim(),undated=$('undated').checked,exact=!undated&&$('precise').checked;
  const a=exact?$('dateStart').value:null,b=exact?$('dateEnd').value:null;
- const start=exact?monthOf(a):parseMonth($('start').value),end=exact?monthOf(b):parseMonth($('end').value);
- if(!exact&&(start===null||end===null)){
+ const start=undated?null:exact?monthOf(a):parseMonth($('start').value),end=undated?null:exact?monthOf(b):parseMonth($('end').value);
+ if(!undated&&!exact&&(start===null||end===null)){
   report('開始月と終了月を「2027/4」のように入力してください。',true);$(start===null?'start':'end').focus();return;
  }
  if(!name){report('名前を入力してください。',true);$('name').focus();return;}
@@ -1402,10 +1433,10 @@ $('form').addEventListener('submit',async e=>{
  const category=selectedCategory();
  const categoryColor=category?(chosenColor||baseCategoryColor(category)):null;
  const color=category?(previous?.color??''):(changed?chosenColor:'');
- const next={name,start,end,...(Object.hasOwn(namedPalette,color)?{color}:{}),...(category?{category,categoryColor}:{}),id:editId||crypto.randomUUID(),...(exact?{dateStart:a,dateEnd:b}:{}),...(previous?.done?{done:true}:{})};
+ const next={name,start,end,...(undated?{undated:true}:{}),...(Object.hasOwn(namedPalette,color)?{color}:{}),...(category?{category,categoryColor}:{}),id:editId||crypto.randomUUID(),...(exact?{dateStart:a,dateEnd:b}:{}),...(previous?.done?{done:true}:{})};
  const updated=rows.map(r=>r.id===editId?next:category&&r.category===category?{...r,categoryColor}:r);
  if(!await write(changed?updated:[...updated,next]))return;
- if(!keepEditView&&(start>firstShown()+monthCount()-1||end<firstShown()))year=Math.min(Math.floor(start/12),2101-span);
+ if(!undated&&!keepEditView&&(start>firstShown()+monthCount()-1||end<firstShown()))year=Math.min(Math.floor(start/12),2101-span);
  render();const onPhone=isMobileBoard();reset(!onPhone);if(onPhone){mobileEditor(false);$('mobileEditorToggle').focus();}report(name+(changed?'を更新しました。':'を追加しました。'));
 });
 $('delete').addEventListener('click',async()=>{
