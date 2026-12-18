@@ -312,9 +312,9 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 @media(max-width:380px){#plannerBody .chart-controls{gap:5px}.chart-controls .hide-completed{gap:4px;font-size:.77rem}.chart-controls #mobileEditorToggle{padding-inline:6px;font-size:.8rem}.board-help summary{padding-inline:1px;font-size:.78rem}}
 @media print{#toast,.board-help{display:none!important}}
 
-.project-name-inline{display:flex;align-items:center;flex-wrap:wrap;column-gap:.42em;row-gap:2px;max-width:100%}
+.project-name-inline{display:flex;align-items:center;flex-wrap:nowrap;gap:.42em;max-width:100%}
 .project-name-inline .project-name-label{white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%}
-.project-tag{display:inline-block;flex:0 0 auto;max-width:100%;padding:1px 6px;border-radius:999px;background:var(--tag-bg);color:var(--tag-fg);font-size:.8em;font-weight:500;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-tag{display:inline-block;flex:0 0 auto;max-width:42%;padding:1px 6px;border-radius:999px;background:var(--tag-bg);color:var(--tag-fg);font-size:.8em;font-weight:500;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .isDone .project-tag{background:#f8fafb;background:color-mix(in srgb,var(--tag-bg) 14%,white);color:#526872}
 @media(max-width:700px),(max-width:900px) and (pointer:coarse){
  .project-name-inline{display:block}
@@ -1405,7 +1405,7 @@ function render(){
   projectName.className='project-name-label';
   if(r.category){
    labelLine.className='project-name-inline';
-   const tag=el('span',r.category);tag.className='project-tag';tag.setAttribute('aria-hidden','true');
+   const tag=el('span',r.category);tag.className='project-tag';tag.title=r.category;tag.setAttribute('aria-hidden','true');
    tag.style.setProperty('--tag-bg',c[0]);tag.style.setProperty('--tag-fg',c[1]);
    labelLine.append(projectName,tag);
   }else labelLine.append(projectName);
