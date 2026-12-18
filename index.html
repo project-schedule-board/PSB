@@ -77,7 +77,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 .brand-icon{width:32px;height:32px;flex:0 0 32px;color:var(--ink)}
 @media(max-width:360px){.view-options{gap:8px}.view-options select{padding-inline:.45em}.auth-card .brand-title{gap:8px}.brand-icon{width:28px;height:28px;flex-basis:28px}}
 /* Lock the 24-month overview to the chart width without changing 1- or 3-year density. */
-#timeline.fit-two{min-width:0}
+#timeline.fit-two{min-width:0;width:calc(100% - 2px)}
 #timeline.fit-two col.project{width:clamp(90px,20vw,210px)}
 #timeline.fit-two .track{overflow:hidden}
 #timeline.fit-two thead th:not(.rowTitle):not(.yearBand){padding-inline:0;font-variant-numeric:tabular-nums;font-size:clamp(.55rem,1.3vw,.875rem)}
