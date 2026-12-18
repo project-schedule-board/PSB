@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://tsuki-gantt.takuro619.chatgpt.site https://identitytoolkit.googleapis.com; base-uri 'none'; form-action 'none'"><title>メールアドレスの確認 | Project Schedule Board</title>
+<style>*,*::before,*::after{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#eff4f5;color:#183737;font:16px/1.65 system-ui,sans-serif}main{max-width:480px;width:100%;border:1px solid #dce8e9;background:white;border-radius:16px;padding:32px}h1{font-size:1.45rem;margin:.3rem 0 .8rem}.name{font-size:1.05rem;color:#155b61;font-weight:750}button{border:0;border-radius:8px;background:#155b61;color:white;padding:.7rem 1.2rem;font:inherit;cursor:pointer}button:disabled{opacity:.55}a{display:inline-block;margin-top:16px;color:#155b61}a[hidden],button[hidden]{display:none}</style></head><body>
+<main><div class="name">Project Schedule Board</div><h1>メールアドレスの確認</h1><p id="message" role="status">Project Schedule Board の登録を完了するには、下のボタンを押してください。</p><button id="confirm" type="button" hidden>メールアドレスを確認する</button><a id="back" href="./" hidden>Project Schedule Board に戻る</a></main>
+<script>
+(() => {
+ const board=new URL('./',location.href);
+ const p=new URLSearchParams(location.search);
+ const mode=p.get('mode'),code=p.get('oobCode'),key=p.get('apiKey');
+ const msg=document.getElementById('message'),btn=document.getElementById('confirm'),back=document.getElementById('back');
+ if(location.search)history.replaceState(null,'',location.pathname);
+ const fail=text=>{msg.textContent=text;back.hidden=false;};
+ if(!/^[\w-]{10,450}$/.test(code||'')||!/^AIza[\w-]{20,50}$/.test(key||'')){fail('確認リンクが無効です。アプリから確認メールを送り直してください。');return;}
+ if(['resetPassword','recoverEmail','verifyAndChangeEmail','revertSecondFactorAddition'].includes(mode)){
+   const fallback=new URL('https://project-schedule-board.firebaseapp.com/__/auth/action');
+   for(const [name,value] of [['mode',mode],['oobCode',code],['apiKey',key],['lang','ja']])fallback.searchParams.set(name,value);
+   location.replace(fallback);return;
+ }
+ if(mode!=='verifyEmail'){fail('このリンクは使えません。アプリに戻ってください。');return;}
+ btn.hidden=false;
+ btn.addEventListener('click',async()=>{
+   btn.disabled=true;msg.textContent='確認しています…';
+   try{
+     const cfg=await fetch('https://tsuki-gantt.takuro619.chatgpt.site/api/signup-config',{cache:'no-store',credentials:'omit'}).then(r=>{if(!r.ok)throw Error();return r.json();});
+     if(cfg.projectId!=='project-schedule-board'||cfg.apiKey!==key){btn.hidden=true;fail('確認リンクが無効です。アプリから確認メールを送り直してください。');return;}
+     const res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:update?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({oobCode:code}),credentials:'omit'});
+     if(!res.ok){
+       const payload=await res.json().catch(()=>({}));const reason=payload?.error?.message;
+       if(reason==='EXPIRED_OOB_CODE'||reason==='INVALID_OOB_CODE'){btn.hidden=true;fail('このリンクは期限切れか、既に使われています。アプリに戻って確認してください。');return;}
+       throw Error();
+     }
+     btn.hidden=true;msg.textContent='確認できました。ボードに戻ります。';back.hidden=false;location.replace(board);
+   }catch{btn.disabled=false;fail('確認できませんでした。時間をおいてもう一度お試しください。');}
+ });
+})();
+</script></body></html>
