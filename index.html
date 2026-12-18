@@ -288,6 +288,15 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 .outside-drag-tip{display:none;margin:0;padding:0 12px 4px;color:var(--quiet);font-size:.78rem}
 .dragging-outside #calendarHead [data-outside-drop]{outline:1px dashed #5d8285;outline-offset:-2px;background:#f0f8f7}
 .dragging-outside #calendarHead .outside-drop-hot{outline:2px solid #155b61;outline-offset:-2px;background:#d4efeb}
+#undatedDropZone,#undatedDropTrack{display:none}
+.dragging-to-undated #undatedDropZone{display:block;border:1px dashed #5d8285;border-radius:8px;background:#f0f8f7;padding:9px 12px;margin:12px 0 0;color:#155b61;font-weight:650;font-size:.85rem}
+.dragging-to-undated #undatedDropZone.undated-hot,.dragging-to-undated #undatedOpen.undated-hot{outline:2px solid #155b61;outline-offset:-2px;background:#d4efeb}
+.dragging-undated #undatedDropTrack{display:table-footer-group}
+#undatedDropTrack th{font-size:.8rem;color:#155b61}
+#undatedDropTrack .track{height:37px}
+.undated-grid-hot::before{content:"";position:absolute;inset:2px auto 2px var(--drop-left);width:var(--step);background:#d4efebcc;outline:2px solid #155b61;pointer-events:none;z-index:1}
+@media(prefers-reduced-motion:no-preference){.undated-item.just-landed{animation:psb-undated-land .5s ease-out}@keyframes psb-undated-land{from{background:#bde8df;transform:translateY(-3px)}to{background:transparent;transform:none}}}
+@media print{#undatedDropZone,#undatedDropTrack{display:none!important}}
 @media(hover:hover) and (pointer:fine){.outside-drag-tip{display:block}.outside-open button.can-drop-plan{cursor:grab;touch-action:pan-y}.dragging-outside .outside-open button.can-drop-plan{cursor:grabbing}}
 
 @media print{.outside-open{display:none!important}}
@@ -414,19 +423,21 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <li>時期が決まっていない予定は「時期未定」で追加できます。</li>
 <li class="board-help-desktop">名前を上下にドラッグすると、並べ替えられます。</li>
 <li class="board-help-desktop">バーの中央を左右にドラッグすると、長さを変えずに移動できます。端をドラッグすると、長さを変更できます。</li>
+<li class="board-help-desktop">時期未定のカードをガント表のマスに置くと、その月に追加できます。バーは「時期未定」の欄へ戻せます。</li>
 <li class="board-help-mobile">スマホでは今月・来月を表示します。前後の予定は「そのほかの予定」から確認できます。</li>
 </ul><div class="board-help-video"><a href="https://youtu.be/LxB-pu42fmU?si=W0klrz__XHuCcp_u" target="_blank" rel="noopener noreferrer">YouTubeで解説動画を見る <span aria-hidden="true">↗</span></a></div></div></details></div>
 <section class="chart" tabindex="0" aria-label="月別のガント表。狭い画面では横にスクロールできます">
 <table id="timeline" aria-label="月別のガント表">
 <colgroup id="columns"><col class="project"></colgroup>
-<thead id="calendarHead"></thead><tbody id="rows"></tbody>
+<thead id="calendarHead"></thead><tbody id="rows"></tbody><tfoot id="undatedDropTrack"><tr><th scope="row" class="rowTitle">ここに追加</th><td class="track" id="undatedGrid"></td></tr></tfoot>
 </table>
 <p id="empty" hidden>この年の予定はまだありません。</p>
 </section>
 <section id="mobileAgenda" class="mobile-agenda" aria-label="直近の予定"></section>
 <p id="overlapHint" class="overlap-hint" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 <div id="boardSummary" class="board-summary" aria-label="月別の予定の重なり" hidden></div>
-<details id="undatedOpen" class="outside-open" open hidden><summary id="undatedLabel">時期未定の予定</summary><p class="outside-drag-tip">月の見出しにドラッグすると、その月の予定になります。</p><ul id="undatedList" aria-label="時期未定の予定"></ul></details>
+<div id="undatedDropZone">ここにドロップして時期未定に戻す</div>
+<details id="undatedOpen" class="outside-open" open hidden><summary id="undatedLabel">時期未定の予定</summary><p class="outside-drag-tip">ガント表のマスや月の見出しにドラッグすると、その月の予定になります。</p><ul id="undatedList" aria-label="時期未定の予定"></ul></details>
 <details id="outsideOpen" class="outside-open" open hidden><summary id="outsideLabel">表示期間外の未完了</summary><p class="outside-drag-tip">年・月の見出しにドラッグすると、期間の長さを保ったまま移動できます。</p><ul id="outsideList" aria-label="表示期間外の未完了プロジェクト"></ul></details>
 </div>
 <footer><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
@@ -839,6 +850,7 @@ function renderCalendar(){
   head.append(th);
  }
  $('calendarHead').replaceChildren(group,head);
+ $('undatedGrid').colSpan=months;
  syncViewOptions();
 }
 function monthOptions(start,end){$('start').value=monthInput(start);$('end').value=monthInput(end);}
@@ -977,9 +989,11 @@ function planShiftedOnBoard(row,step,first,last){
 function bindBarMove(track,bar,row,first,months,handles){
  if(!matchMedia('(min-width:701px) and (any-pointer:fine)').matches)return;
  const last=first+months-1;
- let drag=null,suppress=false;
+ let drag=null,suppress=false,undatedTarget=null;
+ const undatedHit=e=>{const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('#undatedOpen,#undatedDropZone');return n&&!n.hidden?n:null;};
+ function showUndatedTarget(n){if(n!==undatedTarget){undatedTarget?.classList.remove('undated-hot');n?.classList.add('undated-hot');undatedTarget=n;}}
  bar.classList.add('can-move');
- bar.title+='（クリックで編集・左右にドラッグで移動）';
+ bar.title+='（左右にドラッグで移動・時期未定の欄にドロップで日程を外す）';
  bar.setAttribute('aria-description','左右矢印キーでも1か月ずつ移動できます');
  async function commit(next){
   if(next===row)return;
@@ -1006,23 +1020,28 @@ function bindBarMove(track,bar,row,first,months,handles){
  bar.addEventListener('pointerdown',e=>{
   if(e.button!==0||e.pointerType==='touch'||busy||!account||drag)return;
   const width=track.getBoundingClientRect().width;if(width<=0)return;
-  drag={id:e.pointerId,x:e.clientX,width,active:false};suppress=false;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,width,active:false};suppress=false;
   bar.setPointerCapture(e.pointerId);
  });
  bar.addEventListener('pointermove',e=>{
   if(drag?.id!==e.pointerId)return;
   if(!drag.active){
-   if(Math.abs(e.clientX-drag.x)<5)return;
+   if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5)return;
    drag.active=true;track.classList.add('is-moving');
+   if(!editId)$('board').classList.add('dragging-to-undated');
   }
-  paintResizableBar(bar,preview(e),first,months,handles);
+  const target=!editId?undatedHit(e):null;showUndatedTarget(target);
+  paintResizableBar(bar,target?row:preview(e),first,months,handles);
  });
  function stop(e,cancel){
   if(drag?.id!==e.pointerId)return;
-  const active=drag.active,next=active&&!cancel?preview(e):row;
-  drag=null;track.classList.remove('is-moving');
+  const active=drag.active,unschedule=active&&!cancel&&!editId&&undatedHit(e);
+  const chartHit=active&&!cancel&&document.elementFromPoint(e.clientX,e.clientY)?.closest('.chart');
+  const next=active&&!cancel&&!unschedule&&chartHit?preview(e):row;
+  drag=null;track.classList.remove('is-moving');showUndatedTarget(null);$('board').classList.remove('dragging-to-undated');
   if(active){suppress=true;setTimeout(()=>{suppress=false;},0);paintResizableBar(bar,next,first,months,handles);}
-  if(next!==row)void commit(next);
+  if(unschedule)void returnToUndated(row);
+  else if(next!==row)void commit(next);
  }
  bar.addEventListener('pointerup',e=>stop(e,false));
  bar.addEventListener('pointercancel',e=>stop(e,true));
@@ -1164,9 +1183,23 @@ function planMovedToMonth(row,month){
  const end=monthOf(b);
  return end<=2100*12+11?{...row,start:month,end,dateStart:a,dateEnd:b}:null;
 }
+async function returnToUndated(row){
+ if(!account||busy||editId||row.undated)return;
+ const {dateStart,dateEnd,...rest}=row;
+ const next={...rest,start:null,end:null,undated:true};
+ if(!await write(rows.map(r=>r.id===row.id?next:r)))return;
+ $('undatedOpen').open=true;render();
+ const landed=Array.from($('undatedList').children).find(n=>n.dataset.planId===row.id);
+ if(landed){
+  landed.classList.add('just-landed');
+  setTimeout(()=>landed.classList.remove('just-landed'),650);
+  landed.scrollIntoView({block:'nearest',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ }
+ report(row.name+'を時期未定に戻しました。');
+}
 function resetOutsideDrag(){
- $('board').classList.remove('dragging-outside');
- $('calendarHead').querySelectorAll('.outside-drop-hot').forEach(n=>n.classList.remove('outside-drop-hot'));
+ $('board').classList.remove('dragging-outside','dragging-undated');
+ $('timeline').querySelectorAll('.outside-drop-hot,.undated-grid-hot').forEach(n=>n.classList.remove('outside-drop-hot','undated-grid-hot'));
 }
 async function finishOutsideDrop(row,dest){
  if(!row||!dest||busy||editId)return;
@@ -1187,7 +1220,23 @@ async function finishOutsideDrop(row,dest){
 }
 function bindOutsidePointer(b,row){
  let start=null,active=false,target=null,suppress=false,ghost=null;
- const hit=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('#calendarHead [data-outside-drop]')||null;
+ function hit(e){
+  const at=document.elementFromPoint(e.clientX,e.clientY);
+  const header=at?.closest('#calendarHead [data-outside-drop]');
+  if(header)return {node:header,dataset:header.dataset};
+  const track=row.undated&&at?.closest('#timeline .track');
+  if(!track)return null;
+  const rect=track.getBoundingClientRect(),count=monthCount();
+  if(rect.width<=0||e.clientX<rect.left||e.clientX>=rect.right)return null;
+  const offset=Math.min(count-1,Math.floor((e.clientX-rect.left)/rect.width*count));
+  return {node:track,offset,track:true,dataset:{outsideDrop:String(firstShown()+offset),outsideCount:'1'}};
+ }
+ function highlight(next){
+  if(target?.node!==next?.node)target?.node.classList.remove('outside-drop-hot','undated-grid-hot');
+  if(next?.track){next.node.classList.add('undated-grid-hot');next.node.style.setProperty('--drop-left',(next.offset/monthCount()*100)+'%');}
+  else next?.node.classList.add('outside-drop-hot');
+  target=next;
+ }
  function showGhost(e){
   if(!ghost){ghost=el('div',row.name);ghost.className='drop-float';ghost.setAttribute('aria-hidden','true');document.body.append(ghost);b.closest('li')?.classList.add('is-lifted');}
   ghost.style.transform='translate('+Math.max(8,Math.min(e.clientX+13,window.innerWidth-ghost.offsetWidth-8))+'px,'+Math.max(8,Math.min(e.clientY+14,window.innerHeight-ghost.offsetHeight-8))+'px)';
@@ -1201,9 +1250,8 @@ function bindOutsidePointer(b,row){
  });
  b.addEventListener('pointermove',e=>{
   if(!start||start.id!==e.pointerId)return;
-  if(!active){if(Math.hypot(e.clientX-start.x,e.clientY-start.y)<6)return;active=true;$('board').classList.add('dragging-outside');}
-  e.preventDefault();showGhost(e);const next=hit(e);
-  if(target!==next){target?.classList.remove('outside-drop-hot');next?.classList.add('outside-drop-hot');target=next;}
+  if(!active){if(Math.hypot(e.clientX-start.x,e.clientY-start.y)<6)return;active=true;$('board').classList.add('dragging-outside');if(row.undated)$('board').classList.add('dragging-undated');}
+  e.preventDefault();showGhost(e);highlight(hit(e));
  });
  const end=(e,cancel)=>{
   if(!start||start.id!==e.pointerId)return;
@@ -1215,6 +1263,7 @@ function bindOutsidePointer(b,row){
  };
  b.addEventListener('pointerup',e=>end(e,false));b.addEventListener('pointercancel',e=>end(e,true));
  b.addEventListener('lostpointercapture',e=>end(e,true));
+ b.addEventListener('keydown',e=>{if(e.key==='Escape'&&start){e.preventDefault();end({pointerId:start.id},true);}});
  b.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation();}},true);
 }
 function outsideUnfinished(all,first,last){
@@ -1245,7 +1294,7 @@ function renderUndated(){
  $('undatedLabel').textContent='時期未定の予定（'+items.length+'件）';
  $('undatedList').replaceChildren(...items.map(r=>{
   const li=el('li'),b=el('button'),check=el('input'),title=el('span'),name=el('span',r.name);
-  li.className='undated-item'+(r.done?' isDone':'');
+  li.className='undated-item'+(r.done?' isDone':'');li.dataset.planId=r.id;
   check.type='checkbox';check.checked=!!r.done;check.setAttribute('aria-label',r.name+'の完了');
   check.addEventListener('change',async()=>{
    if(busy||!account){check.checked=!!r.done;return;}
