@@ -2,14 +2,15 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-
 import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,onAuthStateChanged,signOut,updateProfile} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 const $=id=>document.getElementById(id);
 const notice=t=>{$('authNotice').textContent=t;};
+try{
 const res=await fetch('https://tsuki-gantt.takuro619.chatgpt.site/api/signup-config',{cache:'no-store',credentials:'omit'});
-if(res.ok){
+if(!res.ok)throw Error();
  const config=await res.json();
  const auth=initializeAuth(initializeApp(config),{persistence:[indexedDBLocalPersistence,browserLocalPersistence]});auth.languageCode='ja';
  let mode='login',locked=false;
- $('registration').hidden=false;
  function setMode(next){
   mode=next;const registering=next==='register';
+  $('authTitle').textContent=registering?'新規登録':'ログイン';
   $('submitCredentials').textContent=registering?'登録して確認メールを送る':'ログイン';
   $('flipCredentials').textContent=registering?'ログインに戻る':'新規登録';
   $('loginPassword').autocomplete=registering?'new-password':'current-password';
@@ -21,15 +22,23 @@ if(res.ok){
  }
  $('flipCredentials').onclick=()=>{setMode(mode==='login'?'register':'login');notice('');};
  function buttonState(user){
-  $('credentials').hidden=!!user;$('recover').hidden=!!user;
+  $('credentials').hidden=!!user;$('recover').hidden=!!user;$('flipCredentials').hidden=!!user;
+  $('authSignout').hidden=!user;$('authLoading').hidden=true;
+  if(user)$('authTitle').textContent=user.emailVerified?'ログイン':'メールアドレスを確認';
   $('newSignout').hidden=!user;$('verifyAgain').hidden=!user||user.emailVerified;
   $('profileNameForm').hidden=!user?.emailVerified||!!user.displayName;
  }
+ let authSeq=0;
  onAuthStateChanged(auth,async user=>{
+  const seq=++authSeq;
   buttonState(user);
-  if(!user)return;
-  if(!user.emailVerified){notice('確認メールのリンクを開いたあと、一度ログアウトしてログインし直してください。');return;}
-  notice('');await window.ganttAuthBridge.load(()=>user.getIdToken(),user.displayName);
+  if(!user){window.ganttAuthBridge.clear();setMode('login');return;}
+  if(!user.emailVerified){window.ganttAuthBridge.clear();notice('確認メールのリンクを開いたあと、一度ログアウトしてログインし直してください。');return;}
+  notice('予定を読み込んでいます…');
+  const ready=await window.ganttAuthBridge.load(()=>user.getIdToken(),user.displayName);
+  if(seq!==authSeq)return;
+  if(ready){notice('');$('name').focus({preventScroll:true});}
+  else notice('予定を読み込めませんでした。ページを再読み込みしてください。');
  });
  async function run(button,op){
   if(locked)return;
@@ -76,6 +85,10 @@ if(res.ok){
    $('profileNameForm').hidden=true;
   });
  };
- $('newSignout').onclick=()=>run($('newSignout'),async()=>{await signOut(auth);window.ganttAuthBridge.clear();location.reload();});
+ for(const id of ['newSignout','authSignout']){
+  $(id).onclick=()=>run($(id),async()=>{await signOut(auth);window.ganttAuthBridge.clear();location.reload();});
+ }
+}catch{
+ $('authLoading').textContent='ログイン画面を読み込めませんでした。ページを再読み込みしてください。';
 }
 

@@ -11,7 +11,7 @@
 body{margin:0}
 main{max-width:1240px;margin:auto;padding:clamp(18px,4.5vw,64px) clamp(14px,4vw,52px)}
 .view-options{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
-.logout{display:inline-flex;align-items:center;justify-content:center;font:inherit;font-weight:650;border:1px solid #aac1c7;border-radius:8px;background:white;color:inherit;padding:.55em .8em;min-height:42px;text-decoration:none;white-space:nowrap}.logout:hover{background:#e6f3f2}
+.logout{display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:.875rem;font-weight:500;border:1px solid #aac1c7;border-radius:8px;background:white;color:inherit;padding:.55em .8em;min-height:42px;text-decoration:none;white-space:nowrap}.logout:hover{background:#e6f3f2}
 #profileNameForm{display:flex;gap:8px;align-items:end;padding:12px;max-width:440px}
 .itemLabel{display:flex;align-items:center;gap:8px;padding-left:12px}
 .itemCheck{width:1.125rem;height:1.125rem;min-height:0;margin:0;flex:0 0 auto;accent-color:var(--ink);cursor:pointer}
@@ -63,26 +63,50 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 }
 .yearBand{border-left:1px solid var(--line);text-align:left;padding-left:9px;color:var(--ink)}
 @media print{body{background:white}main{max-width:none;padding:0}form,footer,.view-options,#print,.account{display:none!important}.chart{overflow:visible}table{min-width:0}col.project{width:25%}.bar{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+.auth-shell{min-height:100svh;max-width:none;display:grid;place-items:center;background:#fff}
+.auth-card{width:min(100%,368px)}
+.auth-card h1{text-align:center;font-size:clamp(1.25rem,5vw,1.55rem);letter-spacing:-.035em;margin-bottom:12px}
+.auth-card h2{text-align:center;font-size:1.2rem;font-weight:600;margin:0 0 25px}
+#credentials{display:grid;grid-template-columns:1fr;padding:0;margin:0;border:0;gap:14px}
+#credentials input{font-size:1rem;min-height:46px}
+#submitCredentials{min-height:46px;margin-top:4px}
+.auth-card [role="status"]:not(:empty){margin:12px 0;font-size:.875rem}
+.auth-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-top:10px}
+.auth-action{font-size:.875rem;font-weight:500;color:var(--ink);background:transparent;border:0;min-height:38px;padding:5px 8px}
+@media print{.auth-shell{display:none!important}}
 </style>
-<main>
-<header>
-<div><h1>Project Schedule Board</h1></div>
-<div class="view-options"><label>表示開始年<select id="year"></select></label><label>表示期間<select id="span"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select></label><a id="signout" class="logout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>ログアウト</a><button id="newSignout" type="button" hidden>ログアウト</button></div>
-</header>
-<div class="account" id="account"><p id="session">ログイン状態を確認中…</p></div>
-<section id="registration" hidden aria-label="Project Schedule Boardのアカウント">
-<form id="credentials">
+<main id="authScreen" class="auth-shell">
+<div class="auth-card">
+<h1>Project Schedule Board</h1>
+<section id="registration" aria-labelledby="authTitle">
+<h2 id="authTitle">ログイン</h2>
+<p id="authLoading" role="status">ログイン状態を確認中…</p>
+<form id="credentials" hidden>
 <label class="name">メールアドレス<input id="loginEmail" type="email" autocomplete="username" required maxlength="254"></label>
 <label id="signupNameGroup" hidden>ユーザー名<input id="signupName" type="text" autocomplete="nickname" maxlength="40" disabled></label>
 <label>パスワード<input id="loginPassword" type="password" autocomplete="current-password" required maxlength="128"></label>
 <button id="submitCredentials" class="primary" type="submit">ログイン</button>
-<button id="flipCredentials" type="button">新規登録</button>
 </form>
 <p id="authNotice" role="status"></p>
 
-<button id="recover" type="button">パスワード再設定</button>
-<button id="verifyAgain" type="button" hidden>確認メールを再送</button>
+<div class="auth-actions">
+<button id="flipCredentials" class="auth-action" type="button" hidden>新規登録</button>
+<button id="recover" class="auth-action" type="button" hidden>パスワード再設定</button>
+<button id="verifyAgain" class="auth-action" type="button" hidden>確認メールを再送</button>
+<button id="authSignout" class="auth-action" type="button" hidden>ログアウト</button>
+</div>
 </section>
+<noscript>ログインにはJavaScriptが必要です。</noscript>
+</div>
+</main>
+<main id="board" hidden>
+<header>
+<div><h1>Project Schedule Board</h1></div>
+<div class="view-options"><label>表示開始年<select id="year"></select></label><label>表示期間<select id="span"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select></label><a id="signout" class="logout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>ログアウト</a><button id="newSignout" class="logout" type="button" hidden>ログアウト</button></div>
+</header>
+<div class="account" id="account"><p id="session">ログイン状態を確認中…</p></div>
+
 <form id="profileNameForm" hidden>
 <label>ユーザー名<input id="profileName" type="text" autocomplete="nickname" maxlength="40" required></label>
 <button type="submit">保存</button>
@@ -112,6 +136,9 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 const $=id=>document.getElementById(id);
 let rows=[], year=2027, span=1, editId=null, endTouched=false, dayTouched=false, busy=false;
 let rev=0, account='', legacy=null, getDedicatedToken=null, loadSeq=0, displayName='';
+function showBoard(show){
+ $('board').hidden=!show;$('authScreen').hidden=show;
+}
 function greet(){ $('session').textContent=displayName?displayName+'さん、こんにちは。':'こんにちは。'; }
 try{
  const data=JSON.parse(localStorage.getItem('tsuki-gantt.v1')||'null');
@@ -145,7 +172,7 @@ async function boot(){
   const auth=getDedicatedToken?{Authorization:'Bearer '+await getDedicatedToken()}:{};
   const res=await fetch('https://tsuki-gantt.takuro619.chatgpt.site/api/board',{cache:'no-store',credentials:'omit',headers:auth});
   if(seq!==loadSeq)return;
-  if(res.status===401){$('session').textContent='予定を保存するにはログインしてください。';return;}
+  if(res.status===401)return false;
   if(!res.ok)throw Error();
   const data=await res.json();
   if(seq!==loadSeq)return;
@@ -153,8 +180,8 @@ async function boot(){
   greet();
   $('signout').hidden=!!getDedicatedToken;$('form').hidden=false;
   $('legacyImport').hidden=!legacy?.length;
-  $('empty').textContent='この年の予定はまだありません。';render();
- }catch{$('session').textContent='予定を読み込めませんでした。ページを再読み込みしてください。';}
+  $('empty').textContent='この年の予定はまだありません。';render();showBoard(true);return true;
+ }catch{return false;}
 }
 function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
 function addOption(parent,value,text){const o=el('option',text);o.value=String(value);parent.append(o);}
@@ -295,9 +322,9 @@ $('legacyImport').addEventListener('click',async()=>{
 });
 reset();$('empty').textContent='予定を読み込んでいます…';render();
 window.ganttAuthBridge={
- load:async(tokenSource,name)=>{getDedicatedToken=tokenSource;displayName=name||'';account='';rows=[];rev=0;$('form').hidden=true;render();await boot();},
+ load:async(tokenSource,name)=>{getDedicatedToken=tokenSource;displayName=name||'';account='';rows=[];rev=0;showBoard(false);$('form').hidden=true;render();return boot();},
  name:(name)=>{displayName=name||'';if(account)greet();},
- clear:()=>{loadSeq++;getDedicatedToken=null;rows=[];account='';rev=0;$('form').hidden=true;$('legacyImport').hidden=true;reset();render();}
+ clear:()=>{loadSeq++;getDedicatedToken=null;rows=[];account='';rev=0;showBoard(false);$('form').hidden=true;$('legacyImport').hidden=true;reset();render();}
 };
 if(false)boot();
 else{
