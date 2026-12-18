@@ -1308,6 +1308,34 @@ function renderOutsideOpen(first,last){
  });
  list.replaceChildren(...nodes);
 }
+async function dissolveCompleted(node){
+ if(!node.isConnected||!node.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const fade=node.animate([{opacity:1},{opacity:0.82,offset:0.26},{opacity:0}],{
+  duration:260,easing:'ease-in-out',fill:'forwards'
+ });
+ // Commit the saved state even if the node was replaced or the tab is hidden.
+ let fallback;
+ try{await Promise.race([fade.finished,new Promise(resolve=>{fallback=setTimeout(resolve,320);})]);}
+ catch{}finally{clearTimeout(fallback);}
+}
+async function completeFromCheck(row,check,node,moveFocus){
+ if(busy||!account){check.checked=!!row.done;return;}
+ const done=check.checked,seq=loadSeq,focusWasHere=document.activeElement===check;
+ check.disabled=true;
+ if(!await write(rows.map(r=>r.id===row.id?{...r,done}:r))){
+  check.checked=!!row.done;check.disabled=false;return;
+ }
+ if(seq!==loadSeq||!account)return;
+ if(done&&hideCompleted())await dissolveCompleted(node);
+ if(seq!==loadSeq||!account)return;
+ const restoreFocus=focusWasHere&&(document.activeElement===check||document.activeElement===document.body);
+ render();
+ if(restoreFocus){
+  if(moveFocus)moveFocus();
+  else $('showCompleted').focus({preventScroll:true});
+ }
+ report(row.name+(done?'を完了にしました。':'を未完了に戻しました。'));
+}
 function renderUndated(){
  const items=rows.filter(r=>r.undated&&(!hideCompleted()||!r.done));
  $('undatedOpen').hidden=!items.length;
@@ -1316,13 +1344,7 @@ function renderUndated(){
   const li=el('li'),b=el('button'),check=el('input'),title=el('span'),name=el('span',r.name);
   li.className='undated-item'+(r.done?' isDone':'');li.dataset.planId=r.id;
   check.type='checkbox';check.checked=!!r.done;check.setAttribute('aria-label',r.name+'の完了');
-  check.addEventListener('change',async()=>{
-   if(busy||!account){check.checked=!!r.done;return;}
-   const done=check.checked;
-   if(await write(rows.map(x=>x.id===r.id?{...x,done}:x))){
-    render();report(r.name+(done?'を完了にしました。':'を未完了に戻しました。'));
-   }else check.checked=!!r.done;
-  });
+  check.addEventListener('change',()=>completeFromCheck(r,check,li));
   b.type='button';b.setAttribute('aria-label',r.name+'の時期を編集');
   title.className='outside-title';name.className='outside-name';title.append(name);
   if(r.category){const tag=el('span',r.category);tag.className='outside-tag';tagColors(tag,r.category);title.append(tag);}
@@ -1368,12 +1390,7 @@ function renderMobileAgenda(){
    check.type='checkbox';check.checked=!!row.done;check.setAttribute('aria-label',row.name+'の完了');
    if(row.category){const tag=el('span',row.category);tag.className='tag-pill';tagColors(tag,row.category);meta.append(tag);}
    button.append(label,meta);button.addEventListener('click',()=>{edit(row,{keepView:true});$('form').scrollIntoView({block:'nearest'});});
-   check.addEventListener('change',async()=>{
-    if(busy||!account){check.checked=!!row.done;return;}
-    const done=check.checked;check.disabled=true;
-    if(await write(rows.map(r=>r.id===row.id?{...r,done}:r))){render();report(row.name+(done?'を完了にしました。':'を未完了に戻しました。'));}
-    else{check.checked=!!row.done;check.disabled=false;}
-   });
+   check.addEventListener('change',()=>completeFromCheck(row,check,li));
    li.append(check,button);list.append(li);
   }
   block.append(list);return block;
@@ -1418,20 +1435,11 @@ function render(){
   cell.className='itemLabel';
   check.type='checkbox';check.className='itemCheck';check.checked=!!r.done;
   check.setAttribute('aria-label',r.name+'の完了');
-  check.addEventListener('change',async()=>{
-   if(busy||!account){check.checked=!!r.done;return;}
-   const done=check.checked;check.disabled=true;
-   const next=rows.map(row=>row.id!==r.id?row:{...row,done});
-   if(await write(next)){
-    render();
-    const ix=visible.findIndex(item=>item.id===r.id);
-    const rendered=$('rows').children;
-    const nextRow=rendered[Math.min(ix,rendered.length-1)];
-    const nextCheck=nextRow?.querySelector?.('input');
-    if(nextCheck)nextCheck.focus();else $('showCompleted').focus();
-    report(r.name+(done?'を完了にしました。':'を未完了に戻しました。'));
-   }else{check.checked=!!r.done;check.disabled=false;}
-  });
+  check.addEventListener('change',()=>completeFromCheck(r,check,tr,()=>{
+   const rendered=$('rows').children;
+   const nextCheck=rendered[Math.min(from,rendered.length-1)]?.querySelector('input');
+   (nextCheck||$('showCompleted')).focus({preventScroll:true});
+  }));
   label.scope='row';label.className='rowTitle';button.type='button';button.className='itemName';cell.append(check);
   const nameDrop=matchMedia('(min-width:701px) and (any-pointer:fine)').matches;
   if(visible.length>1||nameDrop){
