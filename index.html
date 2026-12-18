@@ -318,6 +318,19 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 .undated-item>input{width:1em;height:1em;min-height:0;flex:none;accent-color:var(--ink)}
 .undated-item.isDone .outside-name{opacity:.55}
 @media(max-width:700px){.date-modes{grid-column:1/-1}}
+
+.outside-open ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:7px;padding:2px 10px 10px}
+.outside-open li{min-width:0;display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid #d5e3e7;border-radius:7px;background:#f8fbfb;transition:opacity .16s,background .16s,box-shadow .16s}
+.outside-open li+li{border-top:1px solid #d5e3e7}
+.outside-open li:hover,.outside-open li:focus-within{background:#eef7f6}
+.outside-open li button{min-width:0;padding:6px 0;min-height:40px}
+.outside-open li button:hover,.outside-open li button:focus-visible{background:none}
+.outside-open li.is-lifted{opacity:.4;background:#d8eeea;box-shadow:0 2px 7px #142c3720}
+.drop-float{position:fixed;z-index:30;left:0;top:0;pointer-events:none;max-width:min(17rem,80vw);padding:6px 10px;overflow-wrap:anywhere;border:1px solid #8bb3b9;border-radius:7px;background:white;color:var(--ink);box-shadow:0 5px 16px #142c3740;font-weight:650;font-size:.875rem;animation:drop-lift .15s ease-out}
+.bar.just-landed{outline:2px solid #155b61;outline-offset:-2px;animation:drop-land .55s ease-out}
+@keyframes drop-lift{from{opacity:.25}to{opacity:1}}
+@keyframes drop-land{from{translate:0 -5px;opacity:.55}70%{translate:0 2px;opacity:1}to{translate:0 0}}
+@media(prefers-reduced-motion:reduce){.outside-open li{transition:none}.drop-float,.bar.just-landed{animation:none}}
 </style>
 <main id="authScreen" class="auth-shell">
 <div class="auth-card">
@@ -390,7 +403,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 </section>
 <p id="overlapHint" class="overlap-hint" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 <div id="boardSummary" class="board-summary" aria-label="月別の予定の重なり" hidden></div>
-<details id="undatedOpen" class="outside-open" open hidden><summary id="undatedLabel">時期未定の予定</summary><ul id="undatedList" aria-label="時期未定の予定"></ul></details>
+<details id="undatedOpen" class="outside-open" open hidden><summary id="undatedLabel">時期未定の予定</summary><p class="outside-drag-tip">月の見出しにドラッグすると、その月の予定になります。</p><ul id="undatedList" aria-label="時期未定の予定"></ul></details>
 <details id="outsideOpen" class="outside-open" open hidden><summary id="outsideLabel">表示期間外の未完了</summary><p class="outside-drag-tip">年・月の見出しにドラッグすると、期間の長さを保ったまま移動できます。</p><ul id="outsideList" aria-label="表示期間外の未完了プロジェクト"></ul></details>
 </div>
 <footer><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
@@ -1110,6 +1123,7 @@ function wireRowReorder(grip,tr,visible,from,target){
 const outsideDayMs=86400000;
 function planMovedToMonth(row,month){
  if(!Number.isInteger(month)||month<2000*12||month>2100*12+11)return null;
+ if(row.undated){const {undated,...rest}=row;return {...rest,start:month,end:month};}
  if(!row.dateStart){
   const end=month+(row.end-row.start);
   return end<=2100*12+11?{...row,start:month,end}:null;
@@ -1133,11 +1147,23 @@ async function finishOutsideDrop(row,dest){
  const revised=planMovedToMonth(row,month);
  if(!revised){report('移動すると、指定できる日付の範囲を超えます。',true);return;}
  if(!await write(rows.map(r=>r.id===row.id?revised:r)))return;
- render();report(row.name+'を'+pretty(month)+'に移動しました。');
+ render();
+ const landed=Array.from($('rows').children).find(n=>n.dataset.planId===row.id)?.querySelector('.bar');
+ if(landed){
+  landed.classList.add('just-landed');
+  setTimeout(()=>landed.classList.remove('just-landed'),650);
+  landed.scrollIntoView({block:'nearest',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ }
+ report(row.name+'を'+pretty(month)+(row.undated?'に追加しました。':'に移動しました。'));
 }
 function bindOutsidePointer(b,row){
- let start=null,active=false,target=null,suppress=false;
+ let start=null,active=false,target=null,suppress=false,ghost=null;
  const hit=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('#calendarHead [data-outside-drop]')||null;
+ function showGhost(e){
+  if(!ghost){ghost=el('div',row.name);ghost.className='drop-float';ghost.setAttribute('aria-hidden','true');document.body.append(ghost);b.closest('li')?.classList.add('is-lifted');}
+  ghost.style.transform='translate('+Math.max(8,Math.min(e.clientX+13,window.innerWidth-ghost.offsetWidth-8))+'px,'+Math.max(8,Math.min(e.clientY+14,window.innerHeight-ghost.offsetHeight-8))+'px)';
+ }
+ function clearGhost(){ghost?.remove();ghost=null;b.closest('li')?.classList.remove('is-lifted');}
  b.classList.add('can-drop-plan');
  b.addEventListener('dragstart',e=>e.preventDefault());
  b.addEventListener('pointerdown',e=>{
@@ -1147,14 +1173,14 @@ function bindOutsidePointer(b,row){
  b.addEventListener('pointermove',e=>{
   if(!start||start.id!==e.pointerId)return;
   if(!active){if(Math.hypot(e.clientX-start.x,e.clientY-start.y)<6)return;active=true;$('board').classList.add('dragging-outside');}
-  e.preventDefault();const next=hit(e);
+  e.preventDefault();showGhost(e);const next=hit(e);
   if(target!==next){target?.classList.remove('outside-drop-hot');next?.classList.add('outside-drop-hot');target=next;}
  });
  const end=(e,cancel)=>{
   if(!start||start.id!==e.pointerId)return;
   const dropping=active,where=dropping&&!cancel?hit(e):null;start=null;active=false;target=null;
   if(!dropping)return;
-  suppress=true;setTimeout(()=>{suppress=false;},0);resetOutsideDrag();
+  suppress=true;setTimeout(()=>{suppress=false;},0);clearGhost();resetOutsideDrag();
   if(b.hasPointerCapture(e.pointerId))b.releasePointerCapture(e.pointerId);
   if(where)void finishOutsideDrop(row,where);
  };
@@ -1202,7 +1228,9 @@ function renderUndated(){
   b.type='button';b.setAttribute('aria-label',r.name+'の時期を編集');
   title.className='outside-title';name.className='outside-name';title.append(name);
   if(r.category){const tag=el('span',r.category);tag.className='outside-tag';tagColors(tag,r.category);title.append(tag);}
-  b.append(title);b.addEventListener('click',()=>edit(r));li.append(check,b);return li;
+  b.append(title);
+  if(window.matchMedia?.('(hover:hover) and (pointer:fine)').matches)bindOutsidePointer(b,r);
+  b.addEventListener('click',()=>edit(r));li.append(check,b);return li;
  }));
 }
 function render(){
@@ -1238,7 +1266,7 @@ function render(){
   if(r.category)button.setAttribute('aria-description','カテゴリ：'+r.category);
   hint.className='mobile-date';hint.setAttribute('aria-hidden','true');
   button.append(hint);
-  tr.className=r.done?'isDone':'';
+  tr.className=r.done?'isDone':'';tr.dataset.planId=r.id;
   cell.className='itemLabel';
   check.type='checkbox';check.className='itemCheck';check.checked=!!r.done;
   check.setAttribute('aria-label',r.name+'の完了');
