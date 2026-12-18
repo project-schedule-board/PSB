@@ -12,7 +12,6 @@
 *{box-sizing:border-box}
 body{margin:0}
 main{max-width:1240px;margin:auto;padding:clamp(18px,4.5vw,64px) clamp(14px,4vw,52px)}
-.view-options{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .logout{display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:.875rem;font-weight:500;border:1px solid #aac1c7;border-radius:8px;background:white;color:inherit;padding:.55em .8em;min-height:42px;text-decoration:none;white-space:nowrap}.logout:hover{background:#e6f3f2}
 #profileNameForm{display:flex;gap:8px;align-items:end;padding:12px;max-width:440px}
 .itemLabel{display:flex;align-items:center;gap:8px;padding-left:12px}
@@ -106,10 +105,12 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 .auth-card{width:min(100%,368px)}
 .auth-card h1{text-align:center;font-size:clamp(1.25rem,5vw,1.55rem);letter-spacing:-.035em;margin-bottom:12px}
 /* Keep timeline controls prominent, with a compact secondary sign-out action. */
-.view-options{display:grid;grid-template-columns:minmax(174px,1.65fr) minmax(90px,1fr);grid-template-rows:auto auto minmax(48px,auto);align-items:center;gap:5px 12px}
-.view-options label{font-size:1rem;grid-row:2}.view-options label[for="year"],.view-start{grid-column:1}.view-options label[for="span"],#span{grid-column:2}
-.view-start{grid-row:3;display:grid;grid-template-columns:minmax(96px,1.3fr) minmax(72px,1fr);gap:6px}
-.view-options select{grid-row:3;width:100%;font-size:1.0625rem;min-height:48px;padding:.5em .65em}
+.view-options{display:grid;grid-template-columns:minmax(96px,1.15fr) minmax(72px,.9fr) minmax(90px,1fr);grid-template-rows:auto auto minmax(48px,auto);align-items:center;gap:5px 8px}
+.view-options label{font-size:1rem;grid-row:2}
+.view-options label[for="year"]{grid-column:1/3}
+.view-options label[for="span"]{grid-column:3}
+.view-options #year{grid-column:1}.view-options #viewMonth{grid-column:2}.view-options #span{grid-column:3}
+.view-options select{grid-row:3;align-self:stretch;min-width:0;width:100%;font-size:1.0625rem;min-height:48px;padding:.5em .65em}
 .view-options .account-top{grid-row:1;grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0}
 .view-options .logout{font-size:.8125rem;font-weight:500;min-height:32px;padding:3px 8px;border-radius:6px;flex:none;margin-inline-start:auto}
 .view-options .account-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:1rem;line-height:1.25}
@@ -345,7 +346,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 @media(max-width:700px){
  #plannerBody>.chart,#plannerBody>#outsideOpen,#plannerBody>#boardSummary,#plannerBody .outside-toggle,#plannerBody .outside-drag-tip{display:none!important}
  #board .view-options{display:block}
- #board .view-options label,#board .view-options select,#board .view-start{display:none}
+ #board .view-options label,#board .view-options select{display:none}
  #mobileAgenda{display:grid;gap:13px;order:2}
  #plannerBody #undatedOpen{order:4}
  .mobile-agenda h2{font-size:1rem;margin:0 0 6px;color:var(--ink)}
@@ -392,7 +393,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <main id="board" hidden>
 <header>
 <div><h1 class="brand-title"><svg class="brand-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><rect x="2.5" y="3.5" width="27" height="25" rx="5" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h26m-16 0v18m6-18v18" stroke="currentColor" stroke-width="1.1" opacity=".34"/><path d="M8 15h9m-4 4.5h11m-7 4.5h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Project Schedule Board</span></h1></div>
-<div class="view-options"><div class="account-top"><span id="session" class="account-name" hidden></span><a id="signout" class="logout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>ログアウト</a><button id="newSignout" class="logout" type="button" hidden>ログアウト</button></div><label for="year">表示開始</label><div class="view-start"><select id="year" aria-label="表示開始年"></select><select id="viewMonth" aria-label="表示開始月"></select></div><label for="span">表示期間</label><select id="span"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select></div>
+<div class="view-options"><div class="account-top"><span id="session" class="account-name" hidden></span><a id="signout" class="logout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>ログアウト</a><button id="newSignout" class="logout" type="button" hidden>ログアウト</button></div><label for="year">表示開始</label><select id="year" aria-label="表示開始年"></select><select id="viewMonth" aria-label="表示開始月"></select><label for="span">表示期間</label><select id="span"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select></div>
 </header>
 
 <form id="profileNameForm" hidden>
