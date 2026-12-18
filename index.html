@@ -1637,6 +1637,7 @@ $('legacyImport').addEventListener('click',async()=>{
  try{localStorage.removeItem('tsuki-gantt.v1');}catch{}
  render();reset();report('以前の予定をこのアカウントに取り込みました。');
 });
+setViewStart(todayMonth());
 reset();$('empty').textContent='予定を読み込んでいます…';render();
 window.ganttAuthBridge={
  load:async(tokenSource,name)=>{getDedicatedToken=tokenSource;displayName=name||'';account='';rows=[];rev=0;showBoard(false);$('form').hidden=true;render();return boot();},
