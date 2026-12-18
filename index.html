@@ -17,8 +17,8 @@ main{max-width:1240px;margin:auto;padding:clamp(18px,4.5vw,64px) clamp(14px,4vw,
 .itemCheck{width:1.125rem;height:1.125rem;min-height:0;margin:0;flex:0 0 auto;accent-color:var(--ink);cursor:pointer}
 .rowTitle .itemName{padding-left:2px}
 .isDone .itemName{color:#526872}
-.isDone .bar{background:color-mix(in srgb,var(--bg) 35%,white);color:#526872;border-color:#d9e3e4}
-.isDone .bar:hover{background:var(--bg)}
+.isDone .bar{background:#f8fafb;background:color-mix(in srgb,var(--bg) 14%,white);color:#526872;border-color:#e4eaec}
+.isDone .bar:hover{background:#f5f8fa;border-color:#a9bac2}
 
 header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
 h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.1;letter-spacing:-.055em;margin:0 0 10px}
@@ -37,7 +37,13 @@ table{width:100%;min-width:var(--chart-width,820px);border-collapse:separate;bor
 col.project{width:245px}
 th,td{border-bottom:1px solid var(--line)}
 thead th{font-size:.875rem;padding:12px 0;background:#f7fafb;color:var(--quiet)}
-thead th:first-child{text-align:left;padding-left:14px}
+thead th:first-child{text-align:left;padding-left:12px}
+.timeline-label{display:flex;align-items:center;gap:10px}
+.done-heading{display:inline-grid;place-items:center;width:1.125rem;min-height:1.25rem;flex:none;font-size:.9375rem;color:var(--ink);cursor:help}
+.short-heading{display:none}
+@media(max-width:700px){#timeline.fit-two .timeline-label{gap:4px}#timeline.fit-two .done-heading{width:.875rem;font-size:.8125rem}#timeline.fit-two thead th.rowTitle{padding-left:5px}#timeline.fit-two .long-heading{display:none}#timeline.fit-two .short-heading{display:inline}}
+@media(min-width:1100px){#form{grid-template-columns:minmax(155px,1fr) auto auto auto auto auto}#form.editing{grid-template-columns:minmax(155px,1fr) auto auto auto auto auto auto}}
+.bar-color select{min-width:5.4rem}
 tr:last-child td,tbody tr:last-child th{border-bottom:0}thead th{border-bottom:1px solid var(--line)!important}
 .rowTitle{position:sticky;left:0;z-index:1;background:#fff;text-align:left;box-shadow:1px 0 var(--line)}
 thead .rowTitle{background:#f7fafb}
@@ -148,6 +154,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <label id="endMonth">終了月<select id="end" required></select></label>
 <label id="startDay" hidden>開始日<input id="dateStart" type="date" min="2000-01-01" max="2100-12-31" disabled></label>
 <label id="endDay" hidden>終了日<input id="dateEnd" type="date" min="2000-01-01" max="2100-12-31" disabled></label>
+<label class="bar-color">バーの色<select id="barColor"><option value="">自動</option><option value="green">🟢 緑</option><option value="blue">🔵 青</option><option value="orange">🟠 オレンジ</option><option value="purple">🟣 紫</option><option value="rose">🌸 ピンク</option><option value="gray">⚪ グレー</option></select></label>
 <button id="save" class="primary" type="submit">追加</button>
 <button id="cancel" type="button" hidden>取消</button>
 </form>
@@ -181,6 +188,7 @@ try{
  if(Array.isArray(data?.rows)&&data.rows.length)legacy=data.rows.filter(r=>r&&typeof r.name==='string'&&typeof r.id==='string'&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start<=r.end);
 }catch{}
 const palette=[['#d9efec','#155b61'],['#dfe9fa','#234f85'],['#f8e9cb','#6c4619'],['#e9e4f7','#514077']];
+const namedPalette={"green":["#d6efe3","#216243"],"blue":["#d9e9fd","#244f87"],"orange":["#f9e5cf","#784718"],"purple":["#eae1f7","#54407b"],"rose":["#f8dde7","#7e3656"],"gray":["#e7edf1","#445962"]};
 const pretty=m=>Math.floor(m/12)+'年'+(m%12+1)+'月';
 const short=m=>(m%12+1)+'月';
 const monthOf=s=>Number(s.slice(0,4))*12+Number(s.slice(5,7))-1;
@@ -231,7 +239,11 @@ function renderCalendar(){
  t.style.setProperty('--mobile-width',(155+months*48)+'px');
  const firstCol=el('col');firstCol.className='project';
  const monthsCol=el('col');monthsCol.span=months;$('columns').replaceChildren(firstCol,monthsCol);
- const group=el('tr'),head=el('tr'),label=el('th','プロジェクト/ToDo');
+ const group=el('tr'),head=el('tr'),label=el('th'),labelBar=el('div'),doneIcon=el('span','✓'),long=el('span','プロジェクト/ToDo'),compact=el('span','予定');
+ labelBar.className='timeline-label';doneIcon.className='done-heading';doneIcon.title='完了';
+ doneIcon.setAttribute('role','img');doneIcon.setAttribute('aria-label','完了');
+ long.className='long-heading';compact.className='short-heading';
+ labelBar.append(doneIcon,long,compact);label.append(labelBar);
  label.scope='col';label.className='rowTitle';label.rowSpan=2;group.append(label);
  for(let y=year;y<year+span;y++){const th=el('th',y+'年');th.colSpan=12;th.className='yearBand';group.append(th);}
  for(let i=0;i<months;i++){const th=el('th',span===2?String(i%12+1):(i%12+1)+'月');th.scope='col';th.setAttribute('aria-label',(year+Math.floor(i/12))+'年'+(i%12+1)+'月');head.append(th);}
@@ -261,14 +273,14 @@ function reset(focus=false){
  editId=null;endTouched=false;dayTouched=false;mode(false);
  $('dateStart').value=$('dateEnd').value='';
  $('form').classList.remove('editing');$('save').textContent='追加';
- $('name').value='';$('cancel').hidden=true;$('delete').hidden=true;
+ $('name').value='';$('barColor').value='';$('cancel').hidden=true;$('delete').hidden=true;
  monthOptions(year*12,year*12);
  if(focus)$('name').focus();
 }
 function edit(r){
  if(busy||!account)return;
  editId=r.id;endTouched=true;dayTouched=true;$('form').classList.add('editing');
- $('name').value=r.name;monthOptions(r.start,r.end);
+ $('name').value=r.name;$('barColor').value=Object.hasOwn(namedPalette,r.color)?r.color:'';monthOptions(r.start,r.end);
  $('dateStart').value=r.dateStart||dateOf(r.start,1);$('dateEnd').value=r.dateEnd||dateOf(r.end,days(r.end));
  mode(!!r.dateStart);
  $('save').textContent='変更を保存';$('cancel').hidden=false;$('delete').hidden=false;
@@ -311,7 +323,7 @@ function render(){
   const endFraction=r.dateEnd&&high===r.end?Number(r.dateEnd.slice(8,10))/days(high):1;
   const range=r.dateStart?(r.dateStart===r.dateEnd?dateLabel(r.dateStart):dateLabel(r.dateStart)+'〜'+dateLabel(r.dateEnd)):(low===high?short(low):short(low)+'〜'+short(high));
   const bar=el('button',range);bar.type='button';bar.className='bar';
-  const c=palette[Array.from(r.id).reduce((a,b)=>a+b.charCodeAt(0),0)%palette.length];
+  const c=Object.hasOwn(namedPalette,r.color)?namedPalette[r.color]:palette[Array.from(r.id).reduce((a,b)=>a+b.charCodeAt(0),0)%palette.length];
   bar.style.setProperty('--bg',c[0]);bar.style.setProperty('--fg',c[1]);
   bar.style.left='calc('+((low-first+startFraction)/months*100)+'% + '+(r.dateStart?'0':'3')+'px)';
   bar.style.width=r.dateStart?'max(8px, '+((high-low+endFraction-startFraction)/months*100)+'%)':'calc('+((high-low+1)/months*100)+'% - 6px)';
@@ -404,7 +416,8 @@ $('form').addEventListener('submit',async e=>{
  if(end<start||(exact&&b<a)){report('終了は開始と同じか、その後にしてください。');$(exact?'dateEnd':'end').focus();return;}
  if(!editId&&rows.length>=500){report('予定は500件まで保存できます。');return;}
  const changed=!!editId;
- const next={name,start,end,id:editId||crypto.randomUUID(),...(exact?{dateStart:a,dateEnd:b}:{}),...(changed&&rows.find(r=>r.id===editId)?.done?{done:true}:{})};
+ const color=$('barColor').value;
+ const next={name,start,end,...(Object.hasOwn(namedPalette,color)?{color}:{}),id:editId||crypto.randomUUID(),...(exact?{dateStart:a,dateEnd:b}:{}),...(changed&&rows.find(r=>r.id===editId)?.done?{done:true}:{})};
  if(!await write(changed?rows.map(r=>r.id===editId?next:r):[...rows,next]))return;
  if(start>year*12+span*12-1||end<year*12)year=Math.min(Math.floor(start/12),2101-span);
  render();reset(true);report(name+(changed?'を更新しました。':'を追加しました。'));
