@@ -259,6 +259,14 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 .outside-open .outside-name{overflow-wrap:anywhere;min-width:0}
 .outside-open .outside-date{flex:0 0 auto;color:var(--quiet);font-size:.77rem}
 @media(max-width:700px){.outside-open button{flex-wrap:wrap;gap:2px 8px;justify-content:flex-start}.outside-open .outside-name{flex-basis:100%}}
+
+.outside-open .outside-title{display:flex;align-items:baseline;gap:4px 7px;flex-wrap:wrap;min-width:0}
+.outside-open .outside-tag{display:inline-flex;flex:0 0 auto;max-width:100%;overflow-wrap:anywhere;padding:1px 6px;border-radius:4px;background:var(--tag-bg);color:var(--tag-fg);font-size:.72rem;font-weight:600}
+.outside-drag-tip{display:none;margin:0;padding:0 12px 4px;color:var(--quiet);font-size:.78rem}
+.dragging-outside #calendarHead [data-outside-drop]{outline:1px dashed #5d8285;outline-offset:-2px;background:#f0f8f7}
+.dragging-outside #calendarHead .outside-drop-hot{outline:2px solid #155b61;outline-offset:-2px;background:#d4efeb}
+@media(hover:hover) and (pointer:fine){.outside-drag-tip{display:block}.outside-open button.can-drop-plan{cursor:grab;touch-action:pan-y}.dragging-outside .outside-open button.can-drop-plan{cursor:grabbing}}
+
 @media print{.outside-open{display:none!important}}
 
 .board-help-mobile{display:none}
@@ -346,7 +354,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 </section>
 <p id="overlapHint" class="overlap-hint" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 <div id="boardSummary" class="board-summary" aria-label="月別の予定の重なり" hidden></div>
-<details id="outsideOpen" class="outside-open" open hidden><summary id="outsideLabel">表示期間外の未完了</summary><ul id="outsideList" aria-label="表示期間外の未完了プロジェクト"></ul></details>
+<details id="outsideOpen" class="outside-open" open hidden><summary id="outsideLabel">表示期間外の未完了</summary><p class="outside-drag-tip">年・月の見出しにドラッグすると、期間の長さを保ったまま移動できます。</p><ul id="outsideList" aria-label="表示期間外の未完了プロジェクト"></ul></details>
 </div>
 <footer><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
 <div id="toast" hidden><p id="status" role="status" aria-live="polite" aria-atomic="true"></p><button id="toastClose" type="button" aria-label="通知を閉じる">×</button></div>
@@ -377,6 +385,7 @@ $('mobileEditorToggle').addEventListener('click',()=>{
  if(open)$('name').focus();
 });
 function showBoard(show){
+ if(!show)resetOutsideDrag();
  $('board').hidden=!show;$('authScreen').hidden=show;
  if(!show){report('');$('boardHelp').open=false;}
 }
@@ -627,10 +636,10 @@ function renderCalendar(){
    const full=el('span',y+'年'),compact=el('span','’'+String(y).slice(-2));
    full.className='full-year';compact.className='compact-year';compact.setAttribute('aria-hidden','true');th.setAttribute('aria-label',y+'年');th.append(full,compact);
   }
-  group.append(th);i+=count;
+  th.dataset.outsideDrop=String(m);th.dataset.outsideCount=String(count);group.append(th);i+=count;
  }
  for(let i=0;i<months;i++){
-  const m=first+i,th=el('th');th.scope='col';th.setAttribute('aria-label',pretty(m));
+  const m=first+i,th=el('th');th.scope='col';th.dataset.outsideDrop=String(m);th.dataset.outsideCount='1';th.setAttribute('aria-label',pretty(m));
   if(span===1){
    if(i===0||i===13)th.className='context-month';
    const full=el('span',(m%12+1)+'月'),compact=el('span',String(m%12+1));
@@ -874,6 +883,62 @@ function wireRowReorder(grip,tr,visible,from,target){
   return saveOrder(clamp(from+(e.key==='ArrowUp'?-1:1),0,visible.length-1));
  });
 }
+
+const outsideDayMs=86400000;
+function planMovedToMonth(row,month){
+ if(!Number.isInteger(month)||month<2000*12||month>2100*12+11)return null;
+ if(!row.dateStart){
+  const end=month+(row.end-row.start);
+  return end<=2100*12+11?{...row,start:month,end}:null;
+ }
+ const a=dateOf(month,Math.min(Number(row.dateStart.slice(8,10)),days(month)));
+ const duration=Date.parse(row.dateEnd)-Date.parse(row.dateStart);
+ if(!Number.isFinite(duration)||duration<0||duration%outsideDayMs!==0)return null;
+ const b=new Date(Date.parse(a)+duration).toISOString().slice(0,10);
+ const end=monthOf(b);
+ return end<=2100*12+11?{...row,start:month,end,dateStart:a,dateEnd:b}:null;
+}
+function resetOutsideDrag(){
+ $('board').classList.remove('dragging-outside');
+ $('calendarHead').querySelectorAll('.outside-drop-hot').forEach(n=>n.classList.remove('outside-drop-hot'));
+}
+async function finishOutsideDrop(row,dest){
+ if(!row||!dest||busy||editId)return;
+ const month=Number(dest.dataset.outsideDrop)+(dest.dataset.outsideCount==='12'?(row?.start??0)%12:0);
+ resetOutsideDrag();
+ if(!row)return;
+ const revised=planMovedToMonth(row,month);
+ if(!revised){report('移動すると、指定できる日付の範囲を超えます。',true);return;}
+ if(!await write(rows.map(r=>r.id===row.id?revised:r)))return;
+ render();report(row.name+'を'+pretty(month)+'に移動しました。');
+}
+function bindOutsidePointer(b,row){
+ let start=null,active=false,target=null,suppress=false;
+ const hit=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('#calendarHead [data-outside-drop]')||null;
+ b.classList.add('can-drop-plan');
+ b.addEventListener('dragstart',e=>e.preventDefault());
+ b.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'||e.button!==0||busy||!account||editId)return;
+  start={id:e.pointerId,x:e.clientX,y:e.clientY};active=false;target=null;suppress=false;b.setPointerCapture(e.pointerId);
+ });
+ b.addEventListener('pointermove',e=>{
+  if(!start||start.id!==e.pointerId)return;
+  if(!active){if(Math.hypot(e.clientX-start.x,e.clientY-start.y)<6)return;active=true;$('board').classList.add('dragging-outside');}
+  e.preventDefault();const next=hit(e);
+  if(target!==next){target?.classList.remove('outside-drop-hot');next?.classList.add('outside-drop-hot');target=next;}
+ });
+ const end=(e,cancel)=>{
+  if(!start||start.id!==e.pointerId)return;
+  const dropping=active,where=dropping&&!cancel?hit(e):null;start=null;active=false;target=null;
+  if(!dropping)return;
+  suppress=true;setTimeout(()=>{suppress=false;},0);resetOutsideDrag();
+  if(b.hasPointerCapture(e.pointerId))b.releasePointerCapture(e.pointerId);
+  if(where)void finishOutsideDrop(row,where);
+ };
+ b.addEventListener('pointerup',e=>end(e,false));b.addEventListener('pointercancel',e=>end(e,true));
+ b.addEventListener('lostpointercapture',e=>end(e,true));
+ b.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation();}},true);
+}
 function outsideUnfinished(all,first,last){
  return all.filter(r=>!r.done&&(r.end<first||r.start>last)).sort((a,b)=>a.end-b.end||a.start-b.start);
 }
@@ -881,10 +946,16 @@ function renderOutsideOpen(first,last){
  const details=$('outsideOpen'),list=$('outsideList'),items=outsideUnfinished(rows,first,last);
  details.hidden=items.length===0;$('outsideLabel').textContent='表示期間外の未完了（'+items.length+'件）';
  const nodes=items.map(r=>{
-  const li=el('li'),b=el('button'),name=el('span',r.name),date=el('span',format(r.start,r.end));
-  b.type='button';name.className='outside-name';date.className='outside-date';
-  b.setAttribute('aria-label',r.name+'：'+format(r.start,r.end)+'を編集');
-  b.append(name,date);li.append(b);
+  const li=el('li'),b=el('button'),title=el('span'),name=el('span',r.name),date=el('span',format(r.start,r.end));
+  b.type='button';title.className='outside-title';name.className='outside-name';date.className='outside-date';
+  b.setAttribute('aria-label',r.name+'：'+(r.category?'カテゴリ '+r.category+'、':'')+format(r.start,r.end)+'を編集');
+  title.append(name);
+  if(r.category){
+   const p=rowColors(r),tag=el('span',r.category);tag.className='outside-tag';
+   tag.style.setProperty('--tag-bg',p[0]);tag.style.setProperty('--tag-fg',p[1]);title.append(tag);
+  }
+  b.append(title,date);li.append(b);
+  if(window.matchMedia?.('(hover:hover) and (pointer:fine)').matches)bindOutsidePointer(b,r);
   b.addEventListener('click',()=>edit(r,{keepView:true}));
   return li;
  });
