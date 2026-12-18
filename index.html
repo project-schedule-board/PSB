@@ -242,7 +242,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
  #categoryPicker{min-height:44px;font-size:1rem}
 }
 
-.chart-controls{gap:12px;align-items:center}footer .board-exports{margin-inline-start:auto}
+.chart-controls{gap:12px;align-items:center;flex-wrap:wrap}.outside-toggle{white-space:nowrap}footer .board-exports{margin-inline-start:auto}
 .board-help{position:relative}
 .board-help summary{color:var(--ink);cursor:pointer;font-size:.875rem;font-weight:650;padding:7px 6px}
 .board-help[open] summary{background:#e6f3f2;border-radius:7px}
@@ -339,7 +339,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <button id="save" class="primary" type="submit">追加</button>
 <button id="cancel" type="button" hidden>取消</button>
 </form>
-<div class="chart-controls"><button id="mobileEditorToggle" type="button" class="primary" aria-expanded="false" aria-controls="form">＋ 予定を追加</button><label class="hide-completed"><input id="hideDone" type="checkbox" aria-controls="timeline">完了した予定を隠す</label><details id="boardHelp" class="board-help"><summary>使い方</summary><div class="board-help-panel"><ul>
+<div class="chart-controls"><button id="mobileEditorToggle" type="button" class="primary" aria-expanded="false" aria-controls="form">＋ 予定を追加</button><label class="hide-completed"><input id="hideDone" type="checkbox" aria-controls="timeline">完了した予定を隠す</label><label class="hide-completed outside-toggle"><input id="showOutside" type="checkbox" aria-controls="outsideOpen" checked>期間外の未完了を表示</label><details id="boardHelp" class="board-help"><summary>使い方</summary><div class="board-help-panel"><ul>
 <li>名前かバーを押すと、予定を編集できます。</li>
 <li class="board-help-desktop">名前を上下にドラッグすると、並べ替えられます。</li>
 <li class="board-help-desktop">バーの端をドラッグすると、期間を変更できます。</li>
@@ -365,6 +365,12 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 const $=id=>document.getElementById(id);
 let rows=[], year=2027, span=1, editId=null, keepEditView=false, endTouched=false, dayTouched=false, busy=false;
 let rev=0, account='', legacy=null, getDedicatedToken=null, loadSeq=0, displayName='';
+const showOutsideKey='psb.showOutside.v1';
+try{$('showOutside').checked=localStorage.getItem(showOutsideKey)!=='0';}catch{}
+$('showOutside').addEventListener('change',()=>{
+ try{localStorage.setItem(showOutsideKey,$('showOutside').checked?'1':'0');}catch{}
+ const first=firstShown();renderOutsideOpen(first,first+monthCount()-1);
+});
 const hideDoneKey='psb.hideDone.v1';
 try{$('hideDone').checked=localStorage.getItem(hideDoneKey)==='1';}catch{}
 $('hideDone').addEventListener('change',()=>{
@@ -944,7 +950,7 @@ function outsideUnfinished(all,first,last){
 }
 function renderOutsideOpen(first,last){
  const details=$('outsideOpen'),list=$('outsideList'),items=outsideUnfinished(rows,first,last);
- details.hidden=items.length===0;$('outsideLabel').textContent='表示期間外の未完了（'+items.length+'件）';
+ details.hidden=!$('showOutside').checked||items.length===0;$('outsideLabel').textContent='表示期間外の未完了（'+items.length+'件）';
  const nodes=items.map(r=>{
   const li=el('li'),b=el('button'),title=el('span'),name=el('span',r.name),date=el('span',format(r.start,r.end));
   b.type='button';title.className='outside-title';name.className='outside-name';date.className='outside-date';
