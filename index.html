@@ -67,6 +67,14 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 .auth-shell{min-height:100svh;max-width:none;display:grid;place-items:center;background:#fff}
 .auth-card{width:min(100%,368px)}
 .auth-card h1{text-align:center;font-size:clamp(1.25rem,5vw,1.55rem);letter-spacing:-.035em;margin-bottom:12px}
+/* Keep timeline controls prominent, with a compact secondary sign-out action. */
+.view-options{align-items:end;gap:12px}
+.view-options label{font-size:1rem;gap:6px}
+.view-options select{font-size:1.0625rem;min-height:48px;padding:.5em .65em}
+.view-options .logout{font-size:.8125rem;font-weight:500;min-height:32px;padding:3px 8px;border-radius:6px;align-self:end;margin-bottom:8px}
+.auth-card .brand-title{display:flex;align-items:center;justify-content:center;gap:10px}
+.brand-icon{width:32px;height:32px;flex:0 0 32px;color:var(--ink)}
+@media(max-width:360px){.view-options{gap:8px}.view-options select{padding-inline:.45em}.auth-card .brand-title{gap:8px}.brand-icon{width:28px;height:28px;flex-basis:28px}}
 .auth-card h2{text-align:center;font-size:1.2rem;font-weight:600;margin:0 0 25px}
 #credentials{display:grid;grid-template-columns:1fr;padding:0;margin:0;border:0;gap:14px}
 #credentials input{font-size:1rem;min-height:46px}
@@ -78,7 +86,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 </style>
 <main id="authScreen" class="auth-shell">
 <div class="auth-card">
-<h1>Project Schedule Board</h1>
+<h1 class="brand-title"><svg class="brand-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><rect x="2.5" y="3.5" width="27" height="25" rx="5" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h26m-16 0v18m6-18v18" stroke="currentColor" stroke-width="1.1" opacity=".34"/><path d="M8 15h9m-4 4.5h11m-7 4.5h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Project Schedule Board</span></h1>
 <section id="registration" aria-labelledby="authTitle">
 <h2 id="authTitle">ログイン</h2>
 <p id="authLoading" role="status">ログイン状態を確認中…</p>
