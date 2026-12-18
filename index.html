@@ -61,6 +61,7 @@ tr:last-child td,tbody tr:last-child th{border-bottom:0}thead th{border-bottom:1
 thead .rowTitle{background:#f7fafb}
 .rowTitle button{border:0;border-radius:0;display:block;width:100%;text-align:left;padding:11px 14px;overflow-wrap:anywhere;font-size:.94rem}
 .track{position:relative;padding:8px 0;height:56px;background:repeating-linear-gradient(to right,var(--line) 0px,var(--line) 1px,transparent 1px,transparent var(--step,8.333333%))}
+#timeline.edge-year .track{background-image:repeating-linear-gradient(to right,var(--line) 0px,var(--line) 1px,transparent 1px,transparent var(--step)),linear-gradient(to right,transparent 0 92.3076923%,rgba(103,141,158,.08) 92.3076923% 100%)}
 .bar{position:absolute;top:12px;bottom:12px;min-height:0;min-width:0;padding:0 5px;line-height:1;overflow:hidden;white-space:nowrap;font-size:.875rem;border:1px solid transparent;border-radius:7px;color:var(--fg);background:var(--bg);text-align:center}
 .bar:hover{background:var(--bg);border-color:var(--fg)}
 .bar:focus-visible{outline-offset:1px}
@@ -203,6 +204,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
  .psb-print-block thead th{background:#eaf1f5;color:#18354a}
  .psb-print-block th,.psb-print-block td{print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .psb-print-block td{position:relative;height:8mm}
+ .psb-print-block.print-lookahead thead th:last-child,.psb-print-block.print-lookahead td:last-child{background:#f0f5f7}
  .psb-print-block .print-bar{display:block;position:absolute;top:2mm;bottom:2mm;background:var(--print-fill);print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .psb-print-block .print-done th{color:#526872}
 }
@@ -638,9 +640,8 @@ function setColor(color=''){
 $('swatchAuto').addEventListener('click',()=>setColor());
 for(const key of Object.keys(namedPalette))$('swatch-'+key).addEventListener('click',()=>setColor(key));
 function viewStart(){return year*12+viewMonth;}
-function showContextMonths(){return span===1&&viewMonth===0;}
-function firstShown(){return viewStart()-(showContextMonths()?1:0);}
-function monthCount(){return span*12+(showContextMonths()?2:0);}
+function firstShown(){return viewStart();}
+function monthCount(){return span*12+(span===1?1:0);}
 function lastViewStart(){return (2101-span)*12;}
 function setViewStart(month){
  const first=Math.max(2000*12,Math.min(lastViewStart(),month));
@@ -831,7 +832,7 @@ function renderCalendar(){
  for(let i=0;i<months;){
   const m=first+i,y=Math.floor(m/12),count=Math.min(12-m%12,months-i);
   const th=el('th',y+'年');th.colSpan=count;th.className='yearBand';
-  if(showContextMonths()&&count===1){
+  if(span===1&&count===1&&i===months-1){
    th.className+=' context-year';th.textContent='';
    const full=el('span',y+'年'),compact=el('span','’'+String(y).slice(-2));
    full.className='full-year';compact.className='compact-year';compact.setAttribute('aria-hidden','true');th.setAttribute('aria-label',y+'年');th.append(full,compact);
@@ -841,7 +842,7 @@ function renderCalendar(){
  for(let i=0;i<months;i++){
   const m=first+i,th=el('th');th.scope='col';th.dataset.outsideDrop=String(m);th.dataset.outsideCount='1';th.setAttribute('aria-label',pretty(m));
   if(span===1){
-   if(showContextMonths()&&(i===0||i===months-1))th.className='context-month';
+   if(i===months-1){th.className='context-month';th.title='翌年の予定の見通し';}
    const full=el('span',(m%12+1)+'月'),compact=el('span',String(m%12+1));
    full.className='month-full';compact.className='month-digits';compact.setAttribute('aria-hidden','true');th.append(full,compact);
   }else th.textContent=span===2?String(m%12+1):(m%12+1)+'月';
@@ -1441,7 +1442,7 @@ function renderPrintBoard(){
  const first=firstShown(),width=monthCount(),sections=span===1?[[first,width]]:Array.from({length:span},(_,i)=>[first+i*12,12]);
  for(const [lo,n] of sections){
   const hi=lo+n-1, box=el('section'),h=el('h1','Project Schedule Board'),title=el('p',pretty(lo)+'〜'+pretty(hi)+(hide?'（未完了のみ）':''));
-  box.className='psb-print-block';box.append(h,title);
+  box.className=span===1?'psb-print-block print-lookahead':'psb-print-block';box.append(h,title);
   const visible=outputRows(rows,lo,hi,hide);
   if(!visible.length){box.append(el('p','この期間に表示できる予定はありません。'));target.append(box);continue;}
   const table=el('table'),cols=el('colgroup'),labelCol=el('col'),monthsCol=el('col'),head=el('thead'),body=el('tbody'),headerRow=el('tr');
