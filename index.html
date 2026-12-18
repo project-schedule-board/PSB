@@ -102,11 +102,12 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 .auth-card{width:min(100%,368px)}
 .auth-card h1{text-align:center;font-size:clamp(1.25rem,5vw,1.55rem);letter-spacing:-.035em;margin-bottom:12px}
 /* Keep timeline controls prominent, with a compact secondary sign-out action. */
-.view-options{display:grid;grid-template-columns:max-content max-content max-content;grid-template-rows:auto minmax(48px,auto);align-items:center;gap:5px 12px}
-.view-options label,.view-options .account-name{font-size:1rem}.view-options label{grid-row:1}.view-options label[for="year"],#year{grid-column:1}.view-options label[for="span"],#span{grid-column:2}
-.view-options select{grid-row:2;width:100%;font-size:1.0625rem;min-height:48px;padding:.5em .65em}
-.view-options .logout{font-size:.8125rem;font-weight:500;min-height:32px;padding:3px 8px;border-radius:6px;grid-column:3;grid-row:2;justify-self:center}
-.view-options .account-name{grid-column:3;grid-row:1;justify-self:center;max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:var(--ink);line-height:1.2}
+.view-options{display:grid;grid-template-columns:minmax(110px,1fr) minmax(90px,1fr);grid-template-rows:auto auto minmax(48px,auto);align-items:center;gap:5px 12px}
+.view-options label{font-size:1rem;grid-row:2}.view-options label[for="year"],#year{grid-column:1}.view-options label[for="span"],#span{grid-column:2}
+.view-options select{grid-row:3;width:100%;font-size:1.0625rem;min-height:48px;padding:.5em .65em}
+.view-options .account-top{grid-row:1;grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0}
+.view-options .logout{font-size:.8125rem;font-weight:500;min-height:32px;padding:3px 8px;border-radius:6px;flex:none;margin-inline-start:auto}
+.view-options .account-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:1rem;line-height:1.25}
 #board .brand-title{display:flex;align-items:center;gap:12px}
 .auth-card .brand-title{display:flex;align-items:center;justify-content:center;gap:10px}
 .brand-icon{width:32px;height:32px;flex:0 0 32px;color:var(--ink)}
@@ -145,7 +146,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
  #board header>div:first-child{width:100%}
  #board h1.brand-title{font-size:clamp(1.25rem,5.8vw,1.75rem);margin:0;gap:8px}
  #board .brand-icon{width:26px;height:26px;flex-basis:26px}
- #board .view-options{width:100%;grid-template-columns:minmax(0,1fr) minmax(0,1fr) max-content;grid-template-rows:auto minmax(44px,auto);gap:3px 8px}
+ #board .view-options{width:100%;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(44px,auto);gap:3px 8px}
  #board .view-options label,#board .view-options .account-name{font-size:.8125rem}
  #board .view-options select{min-height:44px;font-size:1rem;padding-inline:6px}
  #board .account{margin-bottom:12px;font-size:.875rem}
@@ -318,7 +319,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <main id="board" hidden>
 <header>
 <div><h1 class="brand-title"><svg class="brand-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><rect x="2.5" y="3.5" width="27" height="25" rx="5" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h26m-16 0v18m6-18v18" stroke="currentColor" stroke-width="1.1" opacity=".34"/><path d="M8 15h9m-4 4.5h11m-7 4.5h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Project Schedule Board</span></h1></div>
-<div class="view-options"><label for="year">表示開始年</label><select id="year"></select><label for="span">表示期間</label><select id="span"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select><span id="session" class="account-name" hidden></span><a id="signout" class="logout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>ログアウト</a><button id="newSignout" class="logout" type="button" hidden>ログアウト</button></div>
+<div class="view-options"><div class="account-top"><span id="session" class="account-name" hidden></span><a id="signout" class="logout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>ログアウト</a><button id="newSignout" class="logout" type="button" hidden>ログアウト</button></div><label for="year">表示開始年</label><select id="year"></select><label for="span">表示期間</label><select id="span"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select></div>
 </header>
 
 <form id="profileNameForm" hidden>
@@ -395,7 +396,7 @@ function showBoard(show){
  $('board').hidden=!show;$('authScreen').hidden=show;
  if(!show){report('');$('boardHelp').open=false;}
 }
-function showAccountName(){const n=$('session');const value=displayName.trim();n.textContent=value;n.title=value;n.hidden=!value;}
+function showAccountName(){const n=$('session');const value=displayName.trim();const greeting=value?value+'さん、こんにちは。':'こんにちは。';n.textContent=greeting;n.title=greeting;n.hidden=false;}
 try{
  const data=JSON.parse(localStorage.getItem('tsuki-gantt.v1')||'null');
  if(Array.isArray(data?.rows)&&data.rows.length)legacy=data.rows.filter(r=>r&&typeof r.name==='string'&&typeof r.id==='string'&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start<=r.end);
@@ -1218,7 +1219,7 @@ reset();$('empty').textContent='予定を読み込んでいます…';render();
 window.ganttAuthBridge={
  load:async(tokenSource,name)=>{getDedicatedToken=tokenSource;displayName=name||'';account='';rows=[];rev=0;showBoard(false);$('form').hidden=true;render();return boot();},
  name:(name)=>{displayName=name||'';if(account)showAccountName();},
- clear:()=>{loadSeq++;getDedicatedToken=null;displayName='';showAccountName();rows=[];account='';rev=0;showBoard(false);$('form').hidden=true;$('legacyImport').hidden=true;reset();render();}
+ clear:()=>{loadSeq++;getDedicatedToken=null;displayName='';$('session').textContent='';$('session').hidden=true;rows=[];account='';rev=0;showBoard(false);$('form').hidden=true;$('legacyImport').hidden=true;reset();render();}
 };
 if(false)boot();
 else{
