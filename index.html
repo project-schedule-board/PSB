@@ -331,6 +331,29 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 @keyframes drop-lift{from{opacity:.25}to{opacity:1}}
 @keyframes drop-land{from{translate:0 -5px;opacity:.55}70%{translate:0 2px;opacity:1}to{translate:0 0}}
 @media(prefers-reduced-motion:reduce){.outside-open li{transition:none}.drop-float,.bar.just-landed{animation:none}}
+.mobile-agenda{display:none}
+@media(max-width:700px){
+ #plannerBody>.chart,#plannerBody>#outsideOpen,#plannerBody>#boardSummary,#plannerBody .outside-toggle,#plannerBody .outside-drag-tip{display:none!important}
+ #board .view-options{display:block}
+ #board .view-options label,#board .view-options select{display:none}
+ #mobileAgenda{display:grid;gap:13px;order:2}
+ #plannerBody #undatedOpen{order:4}
+ .mobile-agenda h2{font-size:1rem;margin:0 0 6px;color:var(--ink)}
+ .mobile-agenda small{color:var(--quiet);font-size:.82rem;font-weight:500}
+ .agenda-group{padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+ .agenda-group>summary{cursor:pointer;color:var(--ink);font-weight:650}
+ .agenda-group>p{margin:6px 0 1px;font-size:.84rem}
+ .agenda-group ul{list-style:none;display:grid;gap:6px;padding:0;margin:0}
+ .agenda-group details ul,.agenda-group[open] ul{margin-top:8px}
+ .agenda-card{display:flex;align-items:center;gap:7px;border:1px solid #d6e3e6;border-inline-start:4px solid var(--agenda-accent,#d6e3e6);border-radius:7px;padding:0 8px;background:#f8fbfb;min-width:0}
+ .agenda-card>input{width:1.05em;height:1.05em;min-height:0;flex:none;margin:0 0 0 2px;padding:0;accent-color:var(--ink)}
+ .agenda-card>button{min-width:0;flex:1;display:block;border:0;background:transparent;text-align:left;padding:7px 0 7px 3px;min-height:46px;color:var(--ink)}
+ .agenda-card-name{display:block;overflow-wrap:anywhere;line-height:1.3;font-size:.92rem}
+ .agenda-card-meta{display:flex;gap:5px 7px;flex-wrap:wrap;align-items:center;margin-top:3px;color:var(--quiet);font-size:.79rem;font-weight:500}
+ .agenda-card-meta .tag-pill{padding:1px 6px;font-size:.75rem;font-weight:600}
+ .agenda-card.isDone .agenda-card-name,.agenda-card.isDone .agenda-card-meta{opacity:.58}
+}
+@media print{#mobileAgenda{display:none!important}}
 </style>
 <main id="authScreen" class="auth-shell">
 <div class="auth-card">
@@ -392,7 +415,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <li>時期が決まっていない予定は「時期未定」で追加できます。</li>
 <li class="board-help-desktop">名前を上下にドラッグすると、並べ替えられます。</li>
 <li class="board-help-desktop">バーの中央を左右にドラッグすると、長さを変えずに移動できます。端をドラッグすると、長さを変更できます。</li>
-<li class="board-help-mobile">名前を長押しして上下に動かすと、並べ替えられます。</li>
+<li class="board-help-mobile">スマホでは今月・来月を表示します。前後の予定は「そのほかの予定」から確認できます。</li>
 </ul><div class="board-help-video"><a href="https://youtu.be/LxB-pu42fmU?si=W0klrz__XHuCcp_u" target="_blank" rel="noopener noreferrer">YouTubeで解説動画を見る <span aria-hidden="true">↗</span></a></div></div></details></div>
 <section class="chart" tabindex="0" aria-label="月別のガント表。狭い画面では横にスクロールできます">
 <table id="timeline" aria-label="月別のガント表">
@@ -401,6 +424,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 </table>
 <p id="empty" hidden>この年の予定はまだありません。</p>
 </section>
+<section id="mobileAgenda" class="mobile-agenda" aria-label="直近の予定"></section>
 <p id="overlapHint" class="overlap-hint" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 <div id="boardSummary" class="board-summary" aria-label="月別の予定の重なり" hidden></div>
 <details id="undatedOpen" class="outside-open" open hidden><summary id="undatedLabel">時期未定の予定</summary><p class="outside-drag-tip">月の見出しにドラッグすると、その月の予定になります。</p><ul id="undatedList" aria-label="時期未定の予定"></ul></details>
@@ -739,7 +763,7 @@ function updateOverlapHint(){
 for(const id of ['name','start','end','dateStart','dateEnd'])$(id).addEventListener('input',updateOverlapHint);
 // The form change event runs after start/end syncing on the individual field.
 $('form').addEventListener('change',updateOverlapHint);
-if(typeof window.matchMedia==='function')window.matchMedia('(max-width:700px)').addEventListener?.('change',updateOverlapHint);
+if(typeof window.matchMedia==='function')window.matchMedia('(max-width:700px)').addEventListener?.('change',()=>{updateOverlapHint();renderMobileAgenda();});
 
 async function write(next){
  if(!account||busy)return false;
@@ -828,14 +852,15 @@ function reset(focus=false){
  $('dateStart').value=$('dateEnd').value='';
  $('form').classList.remove('editing');$('save').textContent='追加';
  closeTagPicker();$('name').value='';$('categoryPicker').value='';$('category').value='';categoryFields();setColor();$('cancel').hidden=true;$('delete').hidden=true;
- monthOptions(year*12,year*12);
+ const startDefault=isMobileBoard()?todayMonth():year*12;
+ monthOptions(startDefault,startDefault);
  updateOverlapHint();
  if(focus)$('name').focus();
 }
 function edit(r,{keepView=false}={}){
  if(busy||!account)return;
  keepEditView=keepView;editId=r.id;endTouched=true;dayTouched=true;$('form').classList.add('editing');
- closeTagPicker();$('name').value=r.name;$('categoryPicker').value=r.category?'existing:'+r.category:'';$('category').value='';categoryFields();setColor(r.category?pickCategoryColor(r.category):r.color);monthOptions(r.undated?year*12:r.start,r.undated?year*12:r.end);
+ closeTagPicker();$('name').value=r.name;$('categoryPicker').value=r.category?'existing:'+r.category:'';$('category').value='';categoryFields();setColor(r.category?pickCategoryColor(r.category):r.color);monthOptions(r.undated?(isMobileBoard()?todayMonth():year*12):r.start,r.undated?(isMobileBoard()?todayMonth():year*12):r.end);
  $('dateStart').value=r.undated?'':r.dateStart||dateOf(r.start,1);$('dateEnd').value=r.undated?'':r.dateEnd||dateOf(r.end,days(r.end));
  mode(!!r.dateStart,!!r.undated);
  $('save').textContent='変更を保存';$('cancel').hidden=false;$('delete').hidden=false;
@@ -1233,7 +1258,57 @@ function renderUndated(){
   b.addEventListener('click',()=>edit(r));li.append(check,b);return li;
  }));
 }
+function todayMonth(){
+ const now=new Date();
+ return clamp(now.getFullYear()*12+now.getMonth(),resizeMin,resizeMax);
+}
+function mobileAgendaGroups(all,now,hideDone){
+ const visible=all.filter(r=>!r.undated&&(!hideDone||!r.done));
+ const byStart=(a,b)=>a.start-b.start||(a.dateStart||'').localeCompare(b.dateStart||'')||a.end-b.end;
+ const current=[],next=[],earlier=[],later=[];
+ for(const r of visible){
+  if(r.start<=now&&r.end>=now)current.push(r);
+  else if(r.start===now+1)next.push(r);
+  else if(r.end<now)earlier.push(r);
+  else later.push(r);
+ }
+ return [current.sort(byStart),next.sort(byStart),[...later.sort(byStart),...earlier.sort((a,b)=>b.end-a.end||byStart(a,b))]];
+}
+function renderMobileAgenda(){
+ const host=$('mobileAgenda');
+ if(!isMobileBoard()){host.replaceChildren();return;}
+ const keepOpen=!!$('agendaOther')?.open;
+ const now=todayMonth(),groups=mobileAgendaGroups(rows,now,$('hideDone').checked);
+ const dateLabelFor=r=>r.dateStart?(r.dateStart===r.dateEnd?r.dateStart.replaceAll('-','/'):r.dateStart.replaceAll('-','/')+'〜'+r.dateEnd.replaceAll('-','/')):format(r.start,r.end);
+ const blocks=groups.map((arr,index)=>{
+  const isOther=index===2,block=el(isOther?'details':'section'),header=el(isOther?'summary':'h2');
+  block.className='agenda-group';
+  if(isOther){block.id='agendaOther';block.open=keepOpen;block.hidden=!arr.length;}
+  header.append(el('span',index===0?'今月':index===1?'来月':'そのほかの予定'));
+  const hint=el('small',isOther?'（'+arr.length+'件）':'（'+short(now+index)+'）');header.append(hint);block.append(header);
+  if(!arr.length){block.append(el('p','予定はありません。'));return block;}
+  const list=el('ul');
+  for(const row of arr){
+   const li=el('li'),check=el('input'),button=el('button'),label=el('span',row.name),meta=el('span',dateLabelFor(row));
+   li.className='agenda-card'+(row.done?' isDone':'');li.style.setProperty('--agenda-accent',rowColors(row)[0]);
+   label.className='agenda-card-name';meta.className='agenda-card-meta';button.type='button';
+   check.type='checkbox';check.checked=!!row.done;check.setAttribute('aria-label',row.name+'の完了');
+   if(row.category){const tag=el('span',row.category);tag.className='tag-pill';tagColors(tag,row.category);meta.append(tag);}
+   button.append(label,meta);button.addEventListener('click',()=>{edit(row,{keepView:true});$('form').scrollIntoView({block:'nearest'});});
+   check.addEventListener('change',async()=>{
+    if(busy||!account){check.checked=!!row.done;return;}
+    const done=check.checked;check.disabled=true;
+    if(await write(rows.map(r=>r.id===row.id?{...r,done}:r))){render();report(row.name+(done?'を完了にしました。':'を未完了に戻しました。'));}
+    else{check.checked=!!row.done;check.disabled=false;}
+   });
+   li.append(check,button);list.append(li);
+  }
+  block.append(list);return block;
+ });
+ host.replaceChildren(...blocks);
+}
 function render(){
+ renderMobileAgenda();
  renderUndated();
  renderCalendar();refreshCategoryOptions();$('year').value=String(year);const target=$('rows');target.replaceChildren();
  const months=monthCount(),first=firstShown(),last=first+months-1;
