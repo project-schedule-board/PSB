@@ -201,17 +201,20 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
  .psb-print-block .print-done th{color:#526872}
 }
 
-.rowTitle .reorder-grip{flex:none;display:grid;place-items:center;width:24px;min-height:36px;padding:0;border-radius:5px;color:#526872;background:transparent;cursor:grab;touch-action:none;user-select:none}
+.rowTitle .reorder-grip{margin-inline-start:2px;flex:none;display:grid;place-items:center;width:24px;min-height:36px;padding:0;border-radius:5px;color:#526872;background:transparent;cursor:grab;touch-action:none;user-select:none}
 .rowTitle .reorder-grip::before{content:"";width:10px;height:15px;background:radial-gradient(circle,#587584 1.2px,transparent 1.6px) 0 0/5px 5px}
 .rowTitle .reorder-grip:hover,.rowTitle .reorder-grip:focus-visible{background:#e6f3f2}
 .rowTitle .reorder-grip:active{cursor:grabbing}
 .itemName{min-width:0}
-.reorder-source .itemLabel,.reorder-source .bar{opacity:.5}
-.reorder-before>.rowTitle,.reorder-before>.track{box-shadow:inset 0 3px #207d89}
-.reorder-after>.rowTitle,.reorder-after>.track{box-shadow:inset 0 -3px #207d89}
+#rows.reorder-active tr{position:relative;transform:translateY(var(--reorder-y,0px));transition:transform .18s ease-out}
+#rows.reorder-active tr.reorder-source{z-index:4;transition:none;filter:drop-shadow(0 4px 6px #142c3740);outline:1px solid #8bb3b9;outline-offset:-1px}
+.reorder-source .rowTitle,.reorder-source .track{background-color:#f3faf9}
+.reorder-source .reorder-grip{background:#dbeeea;cursor:grabbing}
+@media(prefers-reduced-motion:reduce){#rows.reorder-active tr{transition:none}}
+
 .board-summary{order:3;display:flex;gap:7px;flex-wrap:wrap;font-size:.875rem}
 .board-summary span{padding:5px 9px;border-radius:8px;background:#edf5f4;color:#24544e}
-.board-summary span:first-child{background:#fff3d4;color:#6e4615}
+.board-summary span[data-peak="true"]{background:#fff3d4;color:#6e4615}
 @media(max-width:700px){.rowTitle .reorder-grip{width:19px;min-height:40px}.board-summary{font-size:.8125rem}}
 @media print{.board-summary,.reorder-grip{display:none!important}}
 </style>
@@ -274,7 +277,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <p id="overlapHint" class="overlap-hint" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 <div id="boardSummary" class="board-summary" aria-label="月別の予定の重なり" hidden></div>
 </div>
-<footer><div><p>行の名前かバーを押すと編集できます。名前の横のつまみで並べ替えられます。<span class="resize-note">バーの端をドラッグすると期間を変更できます。</span>予定はログインしたアカウントに保存されます。</p><p id="status" role="status" aria-live="polite"></p></div><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
+<footer><div><p>行の名前かバーを押すと編集できます。名前の左のつまみで並べ替えられます。<span class="resize-note">バーの端をドラッグすると期間を変更できます。</span>予定はログインしたアカウントに保存されます。</p><p id="status" role="status" aria-live="polite"></p></div><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
 <div id="printBoard"></div>
 </main>
 <script>
@@ -359,19 +362,22 @@ function monthLoadSummary(items,first,months){
   for(let m=Math.max(row.start,first);m<=Math.min(row.end,first+months-1);m++)counts[m-first]++;
  }
  const max=Math.max(...counts),min=Math.min(...counts);
- if(max<2||max===min)return [];
+ if(!max)return [];
  const peak=counts.indexOf(max);
  const nextLow=counts.findIndex((n,i)=>i>peak&&n===min);
  const low=nextLow<0?counts.indexOf(min):nextLow;
- return [{month:first+peak,count:max,peak:true},{month:first+low,count:min,peak:false}];
+ const out=[];
+ if(max>=3)out.push({month:first+peak,count:max,peak:true});
+ if(min<max)out.push({month:first+low,count:min,peak:false});
+ return out;
 }
 function renderSummary(suppress=false){
  const box=$('boardSummary');
  const data=account&&!suppress?monthLoadSummary(rows,year*12,span*12):[];
- const labels=data.map(({month,count,peak})=>(span===1?short(month):pretty(month))+'：'+(peak?'予定が集中（'+count+'件）':count?'予定少なめ（'+count+'件）':'未完了の予定なし'));
+ const labels=data.map(({month,count,peak})=>(span===1?short(month):pretty(month))+'：'+(peak?'予定が集中（'+count+'件）':'予定少なめ（'+count+'件）'));
  const key=labels.join('|');
  if(box.getAttribute?.('data-summary')!==key){
-  box.replaceChildren(...labels.map(label=>el('span',label)));
+  box.replaceChildren(...labels.map((label,i)=>{const n=el('span',label);n.setAttribute('data-peak',String(data[i].peak));return n;}));
   box.setAttribute('data-summary',key);
  }
  box.hidden=!labels.length;
@@ -610,52 +616,61 @@ function reorderedRows(items,visible,from,to){
 }
 function wireRowReorder(grip,tr,visible,from,target){
  const row=visible[from];
- let drag=null,marked=null;
- function clearMark(){
-  if(marked){marked.classList.remove('reorder-before','reorder-after');marked=null;}
- }
+ let drag=null;
  function clear(){
-  clearMark();drag=null;tr.classList.remove('reorder-source');
+  drag=null;
+  target.classList.remove('reorder-active');tr.classList.remove('reorder-source');
+  for(const item of target.children)item.style.setProperty('--reorder-y','0px');
  }
  function position(y){
-  const peers=Array.from(target.children);
-  if(peers[from]!==tr||peers.length!==visible.length)return from;
-  const others=peers.filter(item=>item!==tr);
-  let to=others.findIndex(item=>{const box=item.getBoundingClientRect();return y<box.top+box.height/2;});
-  if(to===-1)to=others.length;
-  clearMark();
-  if(to!==from){
-   marked=others[Math.min(to,others.length-1)];
-   marked.classList.add(to===others.length?'reorder-after':'reorder-before');
-  }
+  const {bounds,peers,scroll}=drag,adjust=(window.scrollY||0)-scroll;
+  const nextY=y+adjust;
+  const others=bounds.filter((_,i)=>i!==from);
+  let to=others.findIndex(box=>nextY<box.top+box.height/2);
+  if(to<0)to=others.length;
+  const h=bounds[from].height;
+  peers.forEach((item,i)=>{
+   if(i===from)return;
+   const shift=from<to&&i>from&&i<=to?-h:from>to&&i>=to&&i<from?h:0;
+   item.style.setProperty('--reorder-y',shift+'px');
+  });
+  const low=bounds[0].top-bounds[from].top,high=bounds.at(-1).bottom-bounds[from].bottom;
+  tr.style.setProperty('--reorder-y',clamp(nextY-drag.y,low,high)+'px');
   return to;
  }
  async function saveOrder(to){
-  if(to===from||!account||busy||target.children[from]!==tr)return;
+  if(to===from||!account||busy||target.children[from]!==tr)return false;
   if(await write(reorderedRows(rows,visible,from,to))){
    render();
    const dest=target.children[to]?.querySelector?.('.reorder-grip');
    if(dest)dest.focus({preventScroll:true});
-   report(row.name+'を'+(to+1)+'番目に移動しました。');
+   report(row.name+'を'+(to+1)+'番目に移動しました。');return true;
   }
+  return false;
  }
  grip.addEventListener('click',e=>e.preventDefault());
  grip.addEventListener('pointerdown',e=>{
   if(e.button!==0||!account||busy||drag)return;
   e.preventDefault();grip.focus({preventScroll:true});grip.setPointerCapture(e.pointerId);
-  drag={id:e.pointerId,y:e.clientY,moved:false};
+  const peers=Array.from(target.children);
+  drag={id:e.pointerId,y:e.clientY,moved:false,scroll:window.scrollY||0,peers,bounds:peers.map(item=>item.getBoundingClientRect())};
  });
  grip.addEventListener('pointermove',e=>{
   if(drag?.id!==e.pointerId)return;
   if(!drag.moved&&Math.abs(e.clientY-drag.y)<5)return;
-  drag.moved=true;tr.classList.add('reorder-source');position(e.clientY);
+  drag.moved=true;target.classList.add('reorder-active');tr.classList.add('reorder-source');position(e.clientY);
  });
- grip.addEventListener('pointerup',e=>{
+ grip.addEventListener('pointerup',async e=>{
   if(drag?.id!==e.pointerId)return;
-  const to=drag.moved?position(e.clientY):from;clear();return saveOrder(to);
+  const to=drag.moved?position(e.clientY):from;
+  if(to===from){clear();return;}
+  const {bounds}=drag;
+  const adjust=to>from?bounds[to].bottom-bounds[from].bottom:bounds[to].top-bounds[from].top;
+  tr.style.setProperty('--reorder-y',adjust+'px');drag=null;
+  try{await saveOrder(to);}finally{clear();}
  });
- grip.addEventListener('pointercancel',clear);
- grip.addEventListener('lostpointercapture',clear);
+ grip.addEventListener('pointercancel',()=>{if(drag)clear();});
+ grip.addEventListener('lostpointercapture',()=>{if(drag)clear();});
  grip.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&drag){
    const id=drag.id;e.preventDefault();clear();if(grip.hasPointerCapture(id))grip.releasePointerCapture(id);return;
@@ -701,13 +716,13 @@ function render(){
     report(r.name+(done?'を完了にしました。':'を未完了に戻しました。'));
    }else{check.checked=!!r.done;check.disabled=false;}
   });
-  label.scope='row';label.className='rowTitle';button.type='button';button.className='itemName';button.addEventListener('click',()=>edit(r));cell.append(check,button);
+  label.scope='row';label.className='rowTitle';button.type='button';button.className='itemName';button.addEventListener('click',()=>edit(r));cell.append(check);
   if(visible.length>1){
    const grip=el('button');grip.type='button';grip.className='reorder-grip';grip.title='上下にドラッグして並べ替え';
    grip.setAttribute('aria-label',r.name+'を並べ替え。上下キーでも移動できます');
    wireRowReorder(grip,tr,visible,from,target);cell.append(grip);
   }
-  label.append(cell);
+  cell.append(button);label.append(cell);
   const track=el('td');track.colSpan=months;track.className='track';
   const bar=el('button');bar.type='button';bar.className='bar';
   const c=rowColors(r);
