@@ -43,7 +43,19 @@ thead th:first-child{text-align:left;padding-left:12px}
 .short-heading{display:none}
 @media(max-width:700px){#timeline.fit-two .timeline-label{gap:4px}#timeline.fit-two .done-heading{width:.875rem;font-size:.8125rem}#timeline.fit-two thead th.rowTitle{padding-left:5px}#timeline.fit-two .long-heading{display:none}#timeline.fit-two .short-heading{display:inline}}
 @media(min-width:1100px){#form{grid-template-columns:minmax(155px,1fr) auto auto auto auto auto}#form.editing{grid-template-columns:minmax(155px,1fr) auto auto auto auto auto auto}}
-.bar-color select{min-width:5.4rem}
+.rowTitle::after{content:"";position:absolute;z-index:2;pointer-events:none;top:0;bottom:0;left:34px;border-left:1px solid var(--line)}
+.month-input{min-width:7.4rem;max-width:10rem}
+.bar-colors{min-width:0;margin:0;padding:0;border:0}
+.bar-colors legend{padding:0;margin-bottom:5px;font-size:.875rem;font-weight:650}
+.swatch-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:42px}
+.swatch{width:26px;height:26px;min-height:0;padding:0;border:1px solid #9eb4ba;border-radius:50%;background:var(--paint);display:grid;place-items:center}
+.swatch:hover{background:var(--paint);border-color:#35626c}
+.swatch[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:1px;color:#142c37}
+.swatch[aria-pressed="true"]:not(#swatchAuto)::after{content:"✓";font-size:.875rem}
+#swatchAuto{--paint:#fff;font-size:1rem;line-height:1}
+@media(max-width:700px){#timeline.fit-two .rowTitle::after{left:21px}.month-input{min-width:0;max-width:none}.bar-colors{grid-column:1/-1}}
+#timeline.edge-year{min-width:min(100%,var(--chart-width,820px))}
+@media(max-width:700px){#timeline.edge-year{min-width:var(--mobile-width,825px)}}
 tr:last-child td,tbody tr:last-child th{border-bottom:0}thead th{border-bottom:1px solid var(--line)!important}
 .rowTitle{position:sticky;left:0;z-index:1;background:#fff;text-align:left;box-shadow:1px 0 var(--line)}
 thead .rowTitle{background:#f7fafb}
@@ -68,6 +80,7 @@ form{grid-template-columns:1fr 1fr;gap:9px;padding:13px}
 col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 }
 .yearBand{border-left:1px solid var(--line);text-align:left;padding-left:9px;color:var(--ink)}
+.context-year,.context-month{color:#425c67;background:#ebf1f3;text-align:center}.context-year{font-size:.6875rem;padding:8px 0}
 @media print{body{background:white}main{max-width:none;padding:0}form,footer,.view-options,#print,.account{display:none!important}.chart{overflow:visible}table{min-width:0}col.project{width:25%}.bar{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 
 .auth-shell{min-height:100svh;max-width:none;display:grid;place-items:center;background:#fff}
@@ -150,11 +163,11 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <form id="form" hidden>
 <label class="name">プロジェクト/ToDo<input id="name" required maxlength="100" placeholder="例：レビューの結果をまとめる"></label>
 <label class="mode"><input id="precise" type="checkbox">日付まで指定</label>
-<label id="startMonth">開始月<select id="start" required></select></label>
-<label id="endMonth">終了月<select id="end" required></select></label>
+<label id="startMonth">開始月<input class="month-input" id="start" type="text" placeholder="例：2027/4" required maxlength="20" autocomplete="off"></label>
+<label id="endMonth">終了月<input class="month-input" id="end" type="text" placeholder="例：2027/9" required maxlength="20" autocomplete="off"></label>
 <label id="startDay" hidden>開始日<input id="dateStart" type="date" min="2000-01-01" max="2100-12-31" disabled></label>
 <label id="endDay" hidden>終了日<input id="dateEnd" type="date" min="2000-01-01" max="2100-12-31" disabled></label>
-<label class="bar-color">バーの色<select id="barColor"><option value="">自動</option><option value="green">🟢 緑</option><option value="blue">🔵 青</option><option value="orange">🟠 オレンジ</option><option value="purple">🟣 紫</option><option value="rose">🌸 ピンク</option><option value="gray">⚪ グレー</option></select></label>
+<fieldset id="barColors" class="bar-colors" hidden><legend>バーの色</legend><div class="swatch-row"><button type="button" class="swatch" id="swatchAuto" title="自動配色" aria-label="自動配色" aria-pressed="true">↺</button><button type="button" class="swatch" id="swatch-green" title="緑" aria-label="緑" aria-pressed="false" style="--paint:#d6efe3"></button><button type="button" class="swatch" id="swatch-blue" title="青" aria-label="青" aria-pressed="false" style="--paint:#d9e9fd"></button><button type="button" class="swatch" id="swatch-orange" title="オレンジ" aria-label="オレンジ" aria-pressed="false" style="--paint:#f9e5cf"></button><button type="button" class="swatch" id="swatch-purple" title="紫" aria-label="紫" aria-pressed="false" style="--paint:#eae1f7"></button><button type="button" class="swatch" id="swatch-rose" title="ピンク" aria-label="ピンク" aria-pressed="false" style="--paint:#f8dde7"></button><button type="button" class="swatch" id="swatch-gray" title="グレー" aria-label="グレー" aria-pressed="false" style="--paint:#e7edf1"></button></div></fieldset>
 <button id="save" class="primary" type="submit">追加</button>
 <button id="cancel" type="button" hidden>取消</button>
 </form>
@@ -189,6 +202,23 @@ try{
 }catch{}
 const palette=[['#d9efec','#155b61'],['#dfe9fa','#234f85'],['#f8e9cb','#6c4619'],['#e9e4f7','#514077']];
 const namedPalette={"green":["#d6efe3","#216243"],"blue":["#d9e9fd","#244f87"],"orange":["#f9e5cf","#784718"],"purple":["#eae1f7","#54407b"],"rose":["#f8dde7","#7e3656"],"gray":["#e7edf1","#445962"]};
+let chosenColor='';
+function setColor(color=''){
+ chosenColor=Object.hasOwn(namedPalette,color)?color:'';
+ $('swatchAuto').setAttribute('aria-pressed',String(!chosenColor));
+ for(const key of Object.keys(namedPalette))$('swatch-'+key).setAttribute('aria-pressed',String(key===chosenColor));
+}
+$('swatchAuto').addEventListener('click',()=>setColor());
+for(const key of Object.keys(namedPalette))$('swatch-'+key).addEventListener('click',()=>setColor(key));
+function firstShown(){return year*12-(span===1?1:0);}
+function monthCount(){return span===1?14:span*12;}
+const monthInput=m=>Math.floor(m/12)+'/'+(m%12+1);
+function parseMonth(input){
+ const p=input.normalize('NFKC').trim().match(/^([0-9]{4})\s*(?:[\/.-]|年)\s*([0-9]{1,2})\s*月?$/);
+ if(!p)return null;
+ const y=Number(p[1]),m=Number(p[2]);
+ return y>=2000&&y<=2100&&m>=1&&m<=12?y*12+m-1:null;
+}
 const pretty=m=>Math.floor(m/12)+'年'+(m%12+1)+'月';
 const short=m=>(m%12+1)+'月';
 const monthOf=s=>Number(s.slice(0,4))*12+Number(s.slice(5,7))-1;
@@ -231,9 +261,10 @@ function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.
 function addOption(parent,value,text){const o=el('option',text);o.value=String(value);parent.append(o);}
 for(let y=2000;y<=2100;y++)addOption($('year'),y,y+'年');
 function renderCalendar(){
- const months=span*12,t=$('timeline');
+ const months=monthCount(),first=firstShown(),t=$('timeline');
+ if(span===1)t.classList.add('edge-year');else t.classList.remove('edge-year');
  if(span===2)t.classList.add('fit-two');else t.classList.remove('fit-two');
- t.setAttribute('aria-label',span===2?'2年分・24か月のガント表':'月別のガント表');
+ t.setAttribute('aria-label',span===1?'前年12月から翌年1月までのガント表':span===2?'2年分・24か月のガント表':'月別のガント表');
  t.style.setProperty('--step',(100/months)+'%');
  t.style.setProperty('--chart-width',(245+months*48)+'px');
  t.style.setProperty('--mobile-width',(155+months*48)+'px');
@@ -245,23 +276,18 @@ function renderCalendar(){
  long.className='long-heading';compact.className='short-heading';
  labelBar.append(doneIcon,long,compact);label.append(labelBar);
  label.scope='col';label.className='rowTitle';label.rowSpan=2;group.append(label);
- for(let y=year;y<year+span;y++){const th=el('th',y+'年');th.colSpan=12;th.className='yearBand';group.append(th);}
- for(let i=0;i<months;i++){const th=el('th',span===2?String(i%12+1):(i%12+1)+'月');th.scope='col';th.setAttribute('aria-label',(year+Math.floor(i/12))+'年'+(i%12+1)+'月');head.append(th);}
+ for(let i=0;i<months;){
+  const m=first+i,y=Math.floor(m/12),count=Math.min(12-m%12,months-i);
+  const th=el('th',y+'年');th.colSpan=count;th.className='yearBand';
+  if(span===1&&count===1)th.className+=' context-year';
+  group.append(th);i+=count;
+ }
+ for(let i=0;i<months;i++){const m=first+i;const th=el('th',span===2?String(m%12+1):(m%12+1)+'月');th.scope='col';th.setAttribute('aria-label',pretty(m));if(span===1&&(i===0||i===13))th.className='context-month';head.append(th);}
  $('calendarHead').replaceChildren(group,head);
  $('span').value=String(span);
  for(const o of $('year').options??[])o.disabled=Number(o.value)>2101-span;
 }
-function monthOptions(start,end){
- for(const id of ['start','end']){
-  const s=$(id);s.replaceChildren();
-  for(let y=Math.min(year,Math.floor(start/12));y<=Math.min(2100,Math.max(year+span,Math.floor(end/12)));y++){
-   const group=el('optgroup');group.label=y+'年';
-   for(let m=0;m<12;m++)addOption(group,y*12+m,pretty(y*12+m));
-   s.append(group);
-  }
- }
- $('start').value=String(start);$('end').value=String(end);
-}
+function monthOptions(start,end){$('start').value=monthInput(start);$('end').value=monthInput(end);}
 function mode(on){
  $('precise').checked=on;
  for(const id of ['startMonth','endMonth'])$(id).hidden=on;
@@ -273,14 +299,14 @@ function reset(focus=false){
  editId=null;endTouched=false;dayTouched=false;mode(false);
  $('dateStart').value=$('dateEnd').value='';
  $('form').classList.remove('editing');$('save').textContent='追加';
- $('name').value='';$('barColor').value='';$('cancel').hidden=true;$('delete').hidden=true;
+ $('name').value='';$('barColors').hidden=true;setColor();$('cancel').hidden=true;$('delete').hidden=true;
  monthOptions(year*12,year*12);
  if(focus)$('name').focus();
 }
 function edit(r){
  if(busy||!account)return;
  editId=r.id;endTouched=true;dayTouched=true;$('form').classList.add('editing');
- $('name').value=r.name;$('barColor').value=Object.hasOwn(namedPalette,r.color)?r.color:'';monthOptions(r.start,r.end);
+ $('name').value=r.name;$('barColors').hidden=false;setColor(r.color);monthOptions(r.start,r.end);
  $('dateStart').value=r.dateStart||dateOf(r.start,1);$('dateEnd').value=r.dateEnd||dateOf(r.end,days(r.end));
  mode(!!r.dateStart);
  $('save').textContent='変更を保存';$('cancel').hidden=false;$('delete').hidden=false;
@@ -288,7 +314,7 @@ function edit(r){
 }
 function render(){
  renderCalendar();$('year').value=String(year);const target=$('rows');target.replaceChildren();
- const months=span*12,first=year*12,last=first+months-1;
+ const months=monthCount(),first=firstShown(),last=first+months-1;
  const inRange=rows.filter(r=>r.start<=last&&r.end>=first);
  const hiddenDone=$('hideDone').checked;
  const visible=hiddenDone?inRange.filter(r=>!r.done):inRange;
@@ -335,12 +361,20 @@ function render(){
 }
 $('span').addEventListener('change',()=>{if(busy){$('span').value=String(span);return;}span=Number($('span').value);year=Math.min(year,2101-span);if(!editId)monthOptions(year*12,year*12);render();});
 $('year').addEventListener('change',()=>{if(busy){$('year').value=String(year);return;}year=Number($('year').value);reset();render();report('');});
-$('start').addEventListener('change',()=>{if(!endTouched||Number($('end').value)<Number($('start').value))$('end').value=$('start').value;});
-$('end').addEventListener('change',()=>{endTouched=true;});
+$('start').addEventListener('change',()=>{
+ const m=parseMonth($('start').value);
+ if(m===null)return;
+ $('start').value=monthInput(m);
+ if(!endTouched||!$('end').value.trim())$('end').value=monthInput(m);
+});
+$('end').addEventListener('change',()=>{
+ endTouched=!!$('end').value.trim();
+ const m=parseMonth($('end').value);if(m!==null)$('end').value=monthInput(m);
+});
 $('precise').addEventListener('change',()=>{
  const on=$('precise').checked;
  if(on){
-  const a=Number($('start').value),b=Number($('end').value);
+  const a=parseMonth($('start').value)??year*12,b=Math.max(a,parseMonth($('end').value)??a);
   $('dateStart').value=dateOf(a,1);$('dateEnd').value=dateOf(b,days(b));dayTouched=false;
  }else if($('dateStart').value&&$('dateEnd').value)monthOptions(monthOf($('dateStart').value),monthOf($('dateEnd').value));
  mode(on);
@@ -411,15 +445,18 @@ $('form').addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;
  const name=$('name').value.trim(),exact=$('precise').checked;
  const a=exact?$('dateStart').value:null,b=exact?$('dateEnd').value:null;
- const start=exact?monthOf(a):Number($('start').value),end=exact?monthOf(b):Number($('end').value);
+ const start=exact?monthOf(a):parseMonth($('start').value),end=exact?monthOf(b):parseMonth($('end').value);
+ if(!exact&&(start===null||end===null)){
+  report('開始月と終了月を「2027/4」のように入力してください。');$(start===null?'start':'end').focus();return;
+ }
  if(!name){report('名前を入力してください。');$('name').focus();return;}
  if(end<start||(exact&&b<a)){report('終了は開始と同じか、その後にしてください。');$(exact?'dateEnd':'end').focus();return;}
  if(!editId&&rows.length>=500){report('予定は500件まで保存できます。');return;}
  const changed=!!editId;
- const color=$('barColor').value;
+ const color=changed?chosenColor:'';
  const next={name,start,end,...(Object.hasOwn(namedPalette,color)?{color}:{}),id:editId||crypto.randomUUID(),...(exact?{dateStart:a,dateEnd:b}:{}),...(changed&&rows.find(r=>r.id===editId)?.done?{done:true}:{})};
  if(!await write(changed?rows.map(r=>r.id===editId?next:r):[...rows,next]))return;
- if(start>year*12+span*12-1||end<year*12)year=Math.min(Math.floor(start/12),2101-span);
+ if(start>firstShown()+monthCount()-1||end<firstShown())year=Math.min(Math.floor(start/12),2101-span);
  render();reset(true);report(name+(changed?'を更新しました。':'を追加しました。'));
 });
 $('delete').addEventListener('click',async()=>{
