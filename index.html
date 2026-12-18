@@ -64,6 +64,17 @@ thead .rowTitle{background:#f7fafb}
 .bar{position:absolute;top:12px;bottom:12px;min-height:0;min-width:0;padding:0 5px;line-height:1;overflow:hidden;white-space:nowrap;font-size:.875rem;border:1px solid transparent;border-radius:7px;color:var(--fg);background:var(--bg);text-align:center}
 .bar:hover{background:var(--bg);border-color:var(--fg)}
 .bar:focus-visible{outline-offset:1px}
+/* Mouse/keyboard resizing; touch-first layouts keep the tap-to-edit flow. */
+.resize-handle,.resize-note{display:none}
+@media(min-width:701px) and (any-pointer:fine){
+ .resize-note{display:inline}
+ .resize-handle{display:grid;place-items:center;position:absolute;z-index:2;top:10px;width:14px;height:36px;padding:0;transform:translateX(-50%);border:0;background:transparent;color:#243b52;cursor:ew-resize;touch-action:none;opacity:0;pointer-events:none}
+ .resize-handle::before{content:"";width:6px;height:16px;border:1px solid #58758a;border-radius:3px;background:white;box-shadow:0 1px 3px #16354b30}
+ .track:hover .resize-handle,.track:focus-within .resize-handle,.track.is-resizing .resize-handle{opacity:1;pointer-events:auto}
+ .track.is-resizing .bar{outline:2px solid #52789c;outline-offset:-1px}
+}
+@media print{.resize-handle,.resize-note{display:none!important}}
+
 footer{margin-top:14px;display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:start;font-size:.875rem}
 .account{margin:0 0 17px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .account a{color:var(--ink)}
@@ -222,7 +233,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <p id="empty" hidden>この年の予定はまだありません。</p>
 </section>
 </div>
-<footer><div><p>行の名前かバーを押すと編集できます。予定はログインしたアカウントに保存されます。</p><p id="status" role="status" aria-live="polite"></p></div><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="すべての予定をExcel形式で保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
+<footer><div><p>行の名前かバーを押すと編集できます。<span class="resize-note">バーの端をドラッグすると期間を変更できます。</span>予定はログインしたアカウントに保存されます。</p><p id="status" role="status" aria-live="polite"></p></div><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="すべての予定をExcel形式で保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
 </main>
 <script>
 'use strict';
@@ -380,6 +391,102 @@ function edit(r){
  if(isMobileBoard())mobileEditor(true);
  $('name').focus();$('name').select();report('編集中：'+r.name);
 }
+// Keep monthly plans monthly, and dated plans precise to the day.
+const resizeMin=2000*12,resizeMax=2100*12+11;
+const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+function resizePlan(r,edge,delta,visibleStart,visibleEnd){
+ const left=edge==='start', exact=!!r.dateStart, m=r[edge];
+ const min=Math.max(resizeMin,visibleStart),max=Math.min(resizeMax,visibleEnd);
+ if(!exact){
+  const target=clamp(Math.round(m+delta),min,max);
+  return {...r,[edge]:left?Math.min(target,r.end):Math.max(target,r.start)};
+ }
+ const key=left?'dateStart':'dateEnd';
+ const offset=Number(r[key].slice(8,10))-(left?1:0);
+ const pos=m+offset/days(m)+delta;
+ // The right handle denotes the end of the last included day.
+ const target=clamp(left?Math.floor(pos):Math.ceil(pos)-1,min,max);
+ const day=clamp(Math.round((pos-target)*days(target))+(left?1:0),1,days(target));
+ const candidate=dateOf(target,day);
+ const date=left?(candidate>r.dateEnd?r.dateEnd:candidate):(candidate<r.dateStart?r.dateStart:candidate);
+ return {...r,[edge]:monthOf(date),[key]:date};
+}
+function barGeometry(r,first,months){
+ const low=Math.max(r.start,first),high=Math.min(r.end,first+months-1);
+ const startFraction=r.dateStart&&low===r.start?(Number(r.dateStart.slice(8,10))-1)/days(low):0;
+ const endFraction=r.dateEnd&&high===r.end?Number(r.dateEnd.slice(8,10))/days(high):1;
+ return {low,high,startFraction,endFraction,left:(low-first+startFraction)/months*100,right:(high-first+endFraction)/months*100};
+}
+function paintResizableBar(bar,r,first,months,handles){
+ const {low,high,startFraction,endFraction,left,right}=barGeometry(r,first,months);
+ bar.classList.toggle('mobile-long',high-low>=2);
+ bar.textContent=r.dateStart
+  ?(low===high&&endFraction-startFraction<.65?'':r.dateStart===r.dateEnd?dateLabel(r.dateStart):dateLabel(r.dateStart)+'〜'+dateLabel(r.dateEnd))
+  :(low===high?short(low):short(low)+'〜'+short(high));
+ const exact=!!r.dateStart;
+ bar.style.left='calc('+left+'% + '+(exact?'0':'3')+'px)';
+ bar.style.width=exact?'max(8px, '+(right-left)+'%)':'calc('+(right-left)+'% - 6px)';
+ if(handles.start)handles.start.style.left='clamp(7px, calc('+left+'% + '+(exact?'0':'3')+'px), calc(100% - 7px))';
+ if(handles.end)handles.end.style.left='clamp(7px, max(calc('+right+'% - '+(exact?'0':'3')+'px), calc('+left+'% + 13px)), calc(100% - 7px))';
+}
+function bindResize(track,bar,r,edge,first,months,handles,handle){
+ const left=edge==='start', key=left?'dateStart':'dateEnd', last=first+months-1;
+ let drag=null;
+ handle.addEventListener('click',e=>e.preventDefault());
+ async function commit(next){
+  if(next[edge]===r[edge]&&next[key]===r[key]){paintResizableBar(bar,r,first,months,handles);return;}
+  const ix=Array.from($('rows').children).indexOf(track.parentElement);
+  if(!await write(rows.map(row=>row.id===r.id?next:row))){paintResizableBar(bar,r,first,months,handles);return;}
+  if(editId===r.id){
+   $(edge).value=monthInput(next[edge]);
+   $(key).value=next[key]||dateOf(next[edge],left?1:days(next[edge]));
+  }
+  const focused=document.activeElement===handle;
+  render();
+  if(focused)$('rows').children[ix]?.querySelector('.resize-'+edge)?.focus({preventScroll:true});
+  report(r.name+'：'+(next.dateStart?next.dateStart+'〜'+next.dateEnd:format(next.start,next.end))+' に更新しました。');
+ }
+ handle.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&drag){e.preventDefault();const id=drag.id;cancel();if(handle.hasPointerCapture(id))handle.releasePointerCapture(id);return;}
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  e.preventDefault();
+  if(!account||busy||drag)return;
+  const step=(e.key==='ArrowLeft'?-1:1);
+  let next;
+  if(r.dateStart){
+   const date=new Date(r[key]+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+step);
+   const iso=date.toISOString().slice(0,10),m=monthOf(iso);
+   if(m<Math.max(resizeMin,first)||m>Math.min(resizeMax,last)||(left?iso>r.dateEnd:iso<r.dateStart))return;
+   next={...r,[edge]:m,[key]:iso};
+  }else next=resizePlan(r,edge,step,first,last);
+  paintResizableBar(bar,next,first,months,handles);void commit(next);
+ });
+ handle.addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.pointerType!=='mouse'||!account||busy||drag)return;
+  const width=track.getBoundingClientRect().width;if(width<=0)return;
+  e.preventDefault();handle.focus({preventScroll:true});handle.setPointerCapture(e.pointerId);
+  drag={id:e.pointerId,x:e.clientX,width};track.classList.add('is-resizing');
+ });
+ function preview(e){
+  const dx=e.clientX-drag.x;
+  return Math.abs(dx)<3?r:resizePlan(r,edge,dx/drag.width*months,first,last);
+ }
+ handle.addEventListener('pointermove',e=>{
+  if(drag?.id!==e.pointerId)return;
+  paintResizableBar(bar,preview(e),first,months,handles);
+ });
+ handle.addEventListener('pointerup',e=>{
+  if(drag?.id!==e.pointerId)return;
+  const next=preview(e);drag=null;track.classList.remove('is-resizing');
+  paintResizableBar(bar,next,first,months,handles);void commit(next);
+ });
+ function cancel(){
+  if(!drag)return;
+  drag=null;track.classList.remove('is-resizing');paintResizableBar(bar,r,first,months,handles);
+ }
+ handle.addEventListener('pointercancel',cancel);
+ handle.addEventListener('lostpointercapture',cancel);
+}
 function render(){
  renderCalendar();$('year').value=String(year);const target=$('rows');target.replaceChildren();
  const months=monthCount(),first=firstShown(),last=first+months-1;
@@ -418,19 +525,21 @@ function render(){
   });
   label.scope='row';label.className='rowTitle';button.type='button';button.className='itemName';button.addEventListener('click',()=>edit(r));cell.append(check,button);label.append(cell);
   const track=el('td');track.colSpan=months;track.className='track';
-  const low=Math.max(r.start,first),high=Math.min(r.end,last);
-  const startFraction=r.dateStart&&low===r.start?(Number(r.dateStart.slice(8,10))-1)/days(low):0;
-  const endFraction=r.dateEnd&&high===r.end?Number(r.dateEnd.slice(8,10))/days(high):1;
-  const range=r.dateStart?(r.dateStart===r.dateEnd?dateLabel(r.dateStart):dateLabel(r.dateStart)+'〜'+dateLabel(r.dateEnd)):(low===high?short(low):short(low)+'〜'+short(high));
-  const bar=el('button',range);bar.type='button';bar.className=high-low>=2?'bar mobile-long':'bar';
+  const bar=el('button');bar.type='button';bar.className='bar';
   const c=Object.hasOwn(namedPalette,r.color)?namedPalette[r.color]:palette[Array.from(r.id).reduce((a,b)=>a+b.charCodeAt(0),0)%palette.length];
   bar.style.setProperty('--bg',c[0]);bar.style.setProperty('--fg',c[1]);
-  bar.style.left='calc('+((low-first+startFraction)/months*100)+'% + '+(r.dateStart?'0':'3')+'px)';
-  bar.style.width=r.dateStart?'max(8px, '+((high-low+endFraction-startFraction)/months*100)+'%)':'calc('+((high-low+1)/months*100)+'% - 6px)';
-  if(r.dateStart && low===high && endFraction-startFraction<.65)bar.textContent='';
   bar.title=r.name+'：'+(r.dateStart?r.dateStart+'〜'+r.dateEnd:format(r.start,r.end));
   bar.setAttribute('aria-label',bar.title+'を編集');bar.addEventListener('click',()=>edit(r));
-  track.append(bar);tr.append(label,track);target.append(tr);
+  const handles={};
+  for(const edge of ['start','end']){
+   if(r[edge]<first||r[edge]>last)continue;
+   const handle=el('button'),label=(edge==='start'?'開始':'終了')+(r.dateStart?'日':'月')+'を変更';
+   handle.type='button';handle.className='resize-handle resize-'+edge;
+   handle.title=label+'（ドラッグ／左右キー）';handle.setAttribute('aria-label',r.name+'の'+label+'。左右キーで調整');
+   handles[edge]=handle;bindResize(track,bar,r,edge,first,months,handles,handle);
+  }
+  paintResizableBar(bar,r,first,months,handles);
+  track.append(bar,...Object.values(handles));tr.append(label,track);target.append(tr);
  }
 }
 $('span').addEventListener('change',()=>{if(busy){$('span').value=String(span);return;}span=Number($('span').value);year=Math.min(year,2101-span);if(!editId)monthOptions(year*12,year*12);render();});
