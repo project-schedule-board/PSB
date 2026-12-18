@@ -84,6 +84,10 @@ footer{margin-top:14px;display:flex;gap:12px;flex-wrap:wrap;justify-content:spac
 #delete{color:#9e2730}
 #empty{padding:24px}
 #status{min-height:1.55em}
+.overlap-hint{order:3;align-self:flex-start;justify-self:start;margin:0;padding:7px 10px;border-radius:8px;background:#edf5f4;color:#24544e;font-size:.875rem;line-height:1.45}
+.overlap-hint[data-overlap="true"]{background:#fff3d4;color:#6e4615}
+.overlap-hint[hidden]{display:none}
+@media print{.overlap-hint{display:none!important}}
 @media(max-width:700px){
 form{grid-template-columns:1fr 1fr;gap:9px;padding:13px}
 .name{grid-column:1/-1}
@@ -175,6 +179,27 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
  #board footer .board-exports button{min-height:44px}
 }
 @media print{.auth-shell,#mobileEditorToggle{display:none!important}}
+
+#printBoard{display:none}
+@page{size:A4 landscape;margin:11mm}
+@media print{
+ #board:not([hidden]) #printBoard{display:block;color:#172b3b;font-size:12pt;line-height:1.3}
+ #board > :not(#printBoard){display:none!important}
+ .psb-print-block + .psb-print-block{break-before:page}
+ .psb-print-block h1{font-size:18pt;margin:0 0 2mm}
+ .psb-print-block p{font-size:12pt;margin:0 0 4mm}
+ .psb-print-block table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed}
+ .psb-print-block thead{display:table-header-group}
+ .psb-print-block tr{break-inside:avoid}
+ .psb-print-block col:first-child{width:31%}
+ .psb-print-block th,.psb-print-block td{position:static;padding:1.6mm 0.5mm;line-height:1.3;border:1px solid #d4dfe5;white-space:normal;overflow-wrap:anywhere;text-align:center;font-size:12pt}
+ .psb-print-block th:first-child{padding-inline:2mm;text-align:left}
+ .psb-print-block thead th{background:#eaf1f5;color:#18354a}
+ .psb-print-block th,.psb-print-block td{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .psb-print-block td{position:relative;height:8mm}
+ .psb-print-block .print-bar{display:block;position:absolute;top:2mm;bottom:2mm;background:var(--print-fill);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .psb-print-block .print-done th{color:#526872}
+}
 </style>
 <main id="authScreen" class="auth-shell">
 <div class="auth-card">
@@ -232,8 +257,10 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 </table>
 <p id="empty" hidden>この年の予定はまだありません。</p>
 </section>
+<p id="overlapHint" class="overlap-hint" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 </div>
-<footer><div><p>行の名前かバーを押すと編集できます。<span class="resize-note">バーの端をドラッグすると期間を変更できます。</span>予定はログインしたアカウントに保存されます。</p><p id="status" role="status" aria-live="polite"></p></div><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="すべての予定をExcel形式で保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
+<footer><div><p>行の名前かバーを押すと編集できます。<span class="resize-note">バーの端をドラッグすると期間を変更できます。</span>予定はログインしたアカウントに保存されます。</p><p id="status" role="status" aria-live="polite"></p></div><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
+<div id="printBoard"></div>
 </main>
 <script>
 'use strict';
@@ -251,6 +278,7 @@ function mobileEditor(open){
  if(open)$('form').classList.add('mobile-editor-open');else $('form').classList.remove('mobile-editor-open');
  $('mobileEditorToggle').setAttribute('aria-expanded',String(open));
  $('mobileEditorToggle').textContent=open?'入力欄を閉じる':editId?'編集中の予定を開く':'＋ 予定を追加';
+ updateOverlapHint();
 }
 $('mobileEditorToggle').addEventListener('click',()=>{
  if(busy)return;
@@ -268,6 +296,7 @@ try{
 }catch{}
 const palette=[['#d9efec','#155b61'],['#dfe9fa','#234f85'],['#f8e9cb','#6c4619'],['#e9e4f7','#514077']];
 const namedPalette={"green":["#d6efe3","#216243"],"blue":["#d9e9fd","#244f87"],"orange":["#f9e5cf","#784718"],"purple":["#eae1f7","#54407b"],"rose":["#f8dde7","#7e3656"],"gray":["#e7edf1","#445962"]};
+const rowColors=r=>Object.hasOwn(namedPalette,r.color)?namedPalette[r.color]:palette[Array.from(r.id).reduce((a,b)=>a+b.charCodeAt(0),0)%palette.length];
 let chosenColor='';
 function setColor(color=''){
  chosenColor=Object.hasOwn(namedPalette,color)?color:'';
@@ -293,6 +322,49 @@ const dateOf=(m,d)=>Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0')+'-'+Stri
 const dateLabel=s=>Number(s.slice(5,7))+'/'+Number(s.slice(8,10));
 const format=(a,b)=>a===b?pretty(a):pretty(a)+'〜'+pretty(b);
 const report=text=>{$('status').textContent=text;};
+function overlapPeak(items,excludeId,start,end){
+ // Among the draft months, count each other unfinished plan once per month.
+ const edges=new Int16Array(end-start+2);
+ for(const row of items){
+  if(row.done||row.id===excludeId||row.end<start||row.start>end)continue;
+  ++edges[Math.max(row.start,start)-start];
+  --edges[Math.min(row.end,end)-start+1];
+ }
+ let count=0, peak=0, month=start;
+ for(let i=0;i<=end-start;i++){
+  count+=edges[i];
+  if(count>peak){peak=count;month=start+i;}
+ }
+ return {month,others:peak};
+}
+function updateOverlapHint(){
+ const hint=$('overlapHint');
+ let message='', others=0;
+ const editing=!!editId;
+ const exact=$('precise').checked;
+ const d1=$('dateStart').value,d2=$('dateEnd').value;
+ const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&s>='2000-01-01'&&s<='2100-12-31';
+ const start=exact?(validDate(d1)?monthOf(d1):null):parseMonth($('start').value);
+ const end=exact?(validDate(d2)?monthOf(d2):null):parseMonth($('end').value);
+ if(account&&!$('form').hidden&&(!isMobileBoard()||$('mobileEditorToggle').getAttribute('aria-expanded')==='true')&&
+    (editing||$('name').value.trim())&&start!==null&&end!==null&&start<=end&&(!exact||d1<=d2)&&
+    !rows.some(row=>row.id===editId&&row.done)){
+  const peak=overlapPeak(rows,editId,start,end);
+  others=peak.others;
+  const month=Math.floor(peak.month/12)===year?short(peak.month):pretty(peak.month);
+  message=others
+   ? month+'：この予定を入れると未完了の予定が'+(others+1)+'件'
+   : (start===end?month+'：':'')+'重なる未完了の予定はありません';
+ }
+ if(hint.textContent!==message)hint.textContent=message;
+ hint.hidden=!message;
+ hint.setAttribute('data-overlap',String(others>0));
+}
+for(const id of ['name','start','end','dateStart','dateEnd'])$(id).addEventListener('input',updateOverlapHint);
+// The form change event runs after start/end syncing on the individual field.
+$('form').addEventListener('change',updateOverlapHint);
+if(typeof window.matchMedia==='function')window.matchMedia('(max-width:700px)').addEventListener?.('change',updateOverlapHint);
+
 async function write(next){
  if(!account||busy)return false;
  busy=true;$('save').disabled=true;$('delete').disabled=true;$('legacyImport').disabled=true;
@@ -379,6 +451,7 @@ function reset(focus=false){
  $('form').classList.remove('editing');$('save').textContent='追加';
  $('name').value='';$('barColors').hidden=true;setColor();$('cancel').hidden=true;$('delete').hidden=true;
  monthOptions(year*12,year*12);
+ updateOverlapHint();
  if(focus)$('name').focus();
 }
 function edit(r){
@@ -389,7 +462,7 @@ function edit(r){
  mode(!!r.dateStart);
  $('save').textContent='変更を保存';$('cancel').hidden=false;$('delete').hidden=false;
  if(isMobileBoard())mobileEditor(true);
- $('name').focus();$('name').select();report('編集中：'+r.name);
+ $('name').focus();$('name').select();report('編集中：'+r.name);updateOverlapHint();
 }
 // Keep monthly plans monthly, and dated plans precise to the day.
 const resizeMin=2000*12,resizeMax=2100*12+11;
@@ -526,7 +599,7 @@ function render(){
   label.scope='row';label.className='rowTitle';button.type='button';button.className='itemName';button.addEventListener('click',()=>edit(r));cell.append(check,button);label.append(cell);
   const track=el('td');track.colSpan=months;track.className='track';
   const bar=el('button');bar.type='button';bar.className='bar';
-  const c=Object.hasOwn(namedPalette,r.color)?namedPalette[r.color]:palette[Array.from(r.id).reduce((a,b)=>a+b.charCodeAt(0),0)%palette.length];
+  const c=rowColors(r);
   bar.style.setProperty('--bg',c[0]);bar.style.setProperty('--fg',c[1]);
   bar.title=r.name+'：'+(r.dateStart?r.dateStart+'〜'+r.dateEnd:format(r.start,r.end));
   bar.setAttribute('aria-label',bar.title+'を編集');bar.addEventListener('click',()=>edit(r));
@@ -541,6 +614,7 @@ function render(){
   paintResizableBar(bar,r,first,months,handles);
   track.append(bar,...Object.values(handles));tr.append(label,track);target.append(tr);
  }
+ updateOverlapHint();
 }
 $('span').addEventListener('change',()=>{if(busy){$('span').value=String(span);return;}span=Number($('span').value);year=Math.min(year,2101-span);if(!editId)monthOptions(year*12,year*12);render();});
 $('year').addEventListener('change',()=>{if(busy){$('year').value=String(year);return;}year=Number($('year').value);reset();render();report('');});
@@ -565,8 +639,44 @@ $('precise').addEventListener('change',()=>{
 $('dateStart').addEventListener('change',()=>{if($('dateStart').value&&(!dayTouched||$('dateEnd').value<$('dateStart').value))$('dateEnd').value=$('dateStart').value;});
 $('dateEnd').addEventListener('change',()=>{dayTouched=true;});
 $('cancel').addEventListener('click',()=>{if(!busy){const onPhone=isMobileBoard();reset(!onPhone);if(onPhone){mobileEditor(false);$('mobileEditorToggle').focus();}report('編集を取り消しました。');}});
-$('print').addEventListener('click',()=>window.print());
-function workbookFor(items){
+function outputRows(items,first,last,hideDone){
+ return items.filter(row=>row.start<=last&&row.end>=first&&(!hideDone||!row.done));
+}
+function renderPrintBoard(){
+ const target=$('printBoard');target.replaceChildren();
+ if(!account)return;
+ const hide=$('hideDone').checked;
+ const first=firstShown(),width=monthCount(),sections=span===1?[[first,width]]:Array.from({length:span},(_,i)=>[first+i*12,12]);
+ for(const [lo,n] of sections){
+  const hi=lo+n-1, box=el('section'),h=el('h1','Project Schedule Board'),title=el('p',pretty(lo)+'〜'+pretty(hi)+(hide?'（未完了のみ）':''));
+  box.className='psb-print-block';box.append(h,title);
+  const visible=outputRows(rows,lo,hi,hide);
+  if(!visible.length){box.append(el('p','この期間に表示できる予定はありません。'));target.append(box);continue;}
+  const table=el('table'),cols=el('colgroup'),labelCol=el('col'),monthsCol=el('col'),head=el('thead'),body=el('tbody'),headerRow=el('tr');
+  monthsCol.span=n;cols.append(labelCol,monthsCol);table.append(cols);
+  const colTitle=el('th','プロジェクト/ToDo');colTitle.scope='col';headerRow.append(colTitle);
+  for(let m=lo;m<=hi;m++){const th=el('th',short(m));th.scope='col';th.setAttribute('aria-label',pretty(m));headerRow.append(th);}
+  head.append(headerRow);table.append(head);
+  for(const row of visible){
+   const tr=el('tr'),th=el('th',(row.done?'✓ ':'')+row.name);th.scope='row';tr.append(th);
+   tr.className=row.done?'print-done':'';
+   for(let m=lo;m<=hi;m++){
+    const cell=el('td');
+    if(m>=row.start&&m<=row.end){
+     const bar=el('span'),start=row.dateStart&&row.start===m?(Number(row.dateStart.slice(-2))-1)/days(m):0,end=row.dateEnd&&row.end===m?Number(row.dateEnd.slice(-2))/days(m):1;
+     bar.className='print-bar';bar.style.left=(start*100)+'%';bar.style.right=((1-end)*100)+'%';
+     bar.style.setProperty('--print-fill',row.done?'#e7edf1':rowColors(row)[0]);cell.append(bar);
+    }
+    tr.append(cell);
+   }
+   body.append(tr);
+  }
+  table.append(body);box.append(table);target.append(box);
+ }
+}
+window.addEventListener?.('beforeprint',renderPrintBoard);
+$('print').addEventListener('click',()=>{if(account){renderPrintBoard();window.print();}});
+function workbookFor(items, first=firstShown(), months=monthCount(), hideDone=$('hideDone').checked){
  const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
  const relationships='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
  const packageRels='http://schemas.openxmlformats.org/package/2006/relationships';
@@ -585,13 +695,26 @@ function workbookFor(items){
  const sheetRows=table.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((value,j)=>
   '<c r="'+String.fromCharCode(65+j)+(i+1)+'" t="inlineStr"'+(i===0?' s="1"':'')+'><is><t xml:space="preserve">'+escaped(value)+'</t></is></c>'
  ).join('')+'</row>').join('');
+ const colName=i=>{let n=i+1,s='';while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26);}return s;};
+ const fs=[...new Set([...palette,...Object.values(namedPalette)].map(c=>c[0])),'#e7edf1'].filter((v,i,a)=>a.indexOf(v)===i);
+ const fillXml=c=>'<fill><patternFill patternType="solid"><fgColor rgb="FF'+c.slice(1).toUpperCase()+'"/><bgColor indexed="64"/></patternFill></fill>';
+ const gridBorder='<border>'+['left','right','top','bottom'].map(side=>'<'+side+' style="thin"><color rgb="FFE3EBF0"/></'+side+'>').join('')+'<diagonal/></border>';
+ const ganttHeader=['プロジェクト/ToDo','状態',...Array.from({length:months},(_,i)=>monthInput(first+i))];
+ const shown=outputRows(items,first,first+months-1,hideDone);
+ const asText=(value,ref,style)=>'<c r="'+ref+'" s="'+style+'" t="inlineStr"><is><t xml:space="preserve">'+escaped(value)+'</t></is></c>';
+ const ganttRows='<row r="1">'+ganttHeader.map((v,i)=>asText(v,colName(i)+'1',1)).join('')+'</row>'+shown.map((r,i)=>{
+  const num=i+2,c=rowColors(r)[0],style=3+fs.indexOf(r.done?'#e7edf1':c);
+  return '<row r="'+num+'">'+asText(r.name,'A'+num,2)+asText(r.done?'完了':'未完了','B'+num,2)+Array.from({length:months},(_,j)=>'<c r="'+colName(j+2)+num+'" s="'+(first+j>=r.start&&first+j<=r.end?style:2)+'"/>').join('')+'</row>';
+ }).join('');
+ const range='A1:'+colName(months+1)+(shown.length+1);
  const files={
-  '[Content_Types].xml': '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+  '[Content_Types].xml': '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
   '_rels/.rels':'<Relationships xmlns="'+packageRels+'"><Relationship Id="rId1" Type="'+relationships+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-  'xl/workbook.xml':'<workbook xmlns="'+ns+'" xmlns:r="'+relationships+'"><sheets><sheet name="予定一覧" sheetId="1" r:id="rId1"/></sheets></workbook>',
-  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="'+packageRels+'"><Relationship Id="rId1" Type="'+relationships+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+relationships+'/styles" Target="styles.xml"/></Relationships>',
-  'xl/styles.xml':'<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF155B61"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
-  'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><dimension ref="A1:E'+table.length+'"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><cols><col min="1" max="1" width="42" customWidth="1"/><col min="2" max="5" width="15" customWidth="1"/></cols><sheetData>'+sheetRows+'</sheetData><autoFilter ref="A1:E'+table.length+'"/></worksheet>'
+  'xl/workbook.xml':'<workbook xmlns="'+ns+'" xmlns:r="'+relationships+'"><sheets><sheet name="予定一覧" sheetId="1" r:id="rId1"/><sheet name="ガントチャート" sheetId="2" r:id="rId3"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="'+packageRels+'"><Relationship Id="rId1" Type="'+relationships+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+relationships+'/styles" Target="styles.xml"/><Relationship Id="rId3" Type="'+relationships+'/worksheet" Target="worksheets/sheet2.xml"/></Relationships>',
+  'xl/styles.xml':'<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="'+(3+fs.length)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF155B61"/><bgColor indexed="64"/></patternFill></fill>'+fs.map(fillXml).join('')+'</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'+gridBorder+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+(3+fs.length)+'"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"/>'+fs.map((_,i)=>'<xf numFmtId="0" fontId="0" fillId="'+(i+3)+'" borderId="1" xfId="0" applyFill="1" applyBorder="1"/>').join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+  'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><dimension ref="A1:E'+table.length+'"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><cols><col min="1" max="1" width="42" customWidth="1"/><col min="2" max="5" width="15" customWidth="1"/></cols><sheetData>'+sheetRows+'</sheetData><autoFilter ref="A1:E'+table.length+'"/></worksheet>',
+  'xl/worksheets/sheet2.xml':'<worksheet xmlns="'+ns+'"><dimension ref="'+range+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane xSplit="2" ySplit="1" topLeftCell="C2" activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="C2" sqref="C2"/></sheetView></sheetViews><cols><col min="1" max="1" width="38" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/><col min="3" max="'+(months+2)+'" width="10" customWidth="1"/></cols><sheetData>'+ganttRows+'</sheetData></worksheet>'
  };
  const utf8=new TextEncoder(),entries=[],body=[],directory=[];
  let offset=0,dirSize=0;
@@ -620,7 +743,7 @@ $('excel').addEventListener('click',()=>{
   const url=URL.createObjectURL(workbookFor(rows));
   const a=el('a');a.href=url;a.download='Project Schedule Board.xlsx';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
-  report('全'+rows.length+'件の予定をExcelファイルに出力しました。');
+  report('予定一覧とガントチャートをExcelに出力しました。');
  }catch{report('Excelファイルを作成できませんでした。');}
 });
 
