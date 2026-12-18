@@ -456,6 +456,10 @@ $('toast').addEventListener('pointerleave',autoDismissNotice);
 $('toast').addEventListener('focusin',cancelNoticeTimer);
 $('toast').addEventListener('focusout',autoDismissNotice);
 $('boardHelp').addEventListener('keydown',e=>{if(e.key==='Escape'&&$('boardHelp').open){$('boardHelp').open=false;$('boardHelp').querySelector?.('summary')?.focus();}});
+document.addEventListener?.('click',e=>{
+ const help=$('boardHelp');
+ if(help.open&&!help.contains(e.target))help.open=false;
+},true);
 
 function overlapPeak(items,excludeId,start,end){
  // Among the draft months, count each other unfinished plan once per month.
