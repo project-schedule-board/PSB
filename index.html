@@ -259,9 +259,9 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 @media(max-width:380px){#plannerBody .chart-controls{gap:5px}.chart-controls .hide-completed{gap:4px;font-size:.77rem}.chart-controls #mobileEditorToggle{padding-inline:6px;font-size:.8rem}.board-help summary{padding-inline:1px;font-size:.78rem}}
 @media print{#toast,.board-help{display:none!important}}
 
-.project-name-inline{display:flex;align-items:center;gap:6px;max-width:100%}
-.project-name-inline .project-name-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.project-tag{display:block;flex:0 1 auto;max-width:45%;min-width:0;padding:2px 7px;border-radius:999px;background:var(--tag-bg);color:var(--tag-fg);font:inherit;font-weight:500;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-name-inline{display:block;max-width:100%}
+.project-name-inline .project-name-label{white-space:normal;overflow-wrap:anywhere}
+.project-tag{display:inline-block;vertical-align:baseline;max-width:100%;margin-inline-start:.42em;padding:1px 6px;border-radius:999px;background:var(--tag-bg);color:var(--tag-fg);font-size:.8em;font-weight:500;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .isDone .project-tag{background:#f8fafb;background:color-mix(in srgb,var(--tag-bg) 14%,white);color:#526872}
 @media(max-width:700px),(max-width:900px) and (pointer:coarse){
  .project-name-inline{display:block}
