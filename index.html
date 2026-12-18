@@ -420,7 +420,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <button id="save" class="primary" type="submit">追加</button>
 <button id="cancel" type="button" hidden>取消</button>
 </form>
-<div class="chart-controls"><button id="mobileEditorToggle" type="button" class="primary" aria-expanded="false" aria-controls="form">＋ 予定を追加</button><label class="hide-completed"><input id="hideDone" type="checkbox" aria-controls="timeline">完了した予定を隠す</label><label class="hide-completed outside-toggle"><input id="showOutside" type="checkbox" aria-controls="outsideOpen" checked>期間外の未完了を表示</label><details id="boardHelp" class="board-help"><summary>使い方</summary><div class="board-help-panel"><ul>
+<div class="chart-controls"><button id="mobileEditorToggle" type="button" class="primary" aria-expanded="false" aria-controls="form">＋ 予定を追加</button><label class="hide-completed"><input id="showCompleted" type="checkbox" autocomplete="off" aria-controls="timeline mobileAgenda undatedList">完了した予定も表示</label><label class="hide-completed outside-toggle"><input id="showOutside" type="checkbox" aria-controls="outsideOpen" checked>期間外の未完了を表示</label><details id="boardHelp" class="board-help"><summary>使い方</summary><div class="board-help-panel"><ul>
 <li>名前かバーを押すと、予定を編集できます。</li>
 <li>時期が決まっていない予定は「時期未定」で追加できます。</li>
 <li class="board-help-desktop">名前を上下にドラッグすると、並べ替えられます。</li>
@@ -439,7 +439,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <p id="overlapHint" class="overlap-hint" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 <div id="boardSummary" class="board-summary" aria-label="月別の予定の重なり" hidden></div>
 <div id="undatedDropZone">ここにドロップして時期未定に戻す</div>
-<details id="undatedOpen" class="outside-open" open hidden><summary id="undatedLabel">時期未定の予定</summary><p class="outside-drag-tip">ガント表のマスや月の見出しにドラッグすると、その月の予定になります。</p><ul id="undatedList" aria-label="時期未定の予定"></ul></details>
+<details id="undatedOpen" class="outside-open" open hidden><summary id="undatedLabel">時期未定のプロジェクト</summary><p class="outside-drag-tip">ガント表のマスや月の見出しにドラッグすると、その月の予定になります。</p><ul id="undatedList" aria-label="時期未定のプロジェクト"></ul></details>
 <details id="outsideOpen" class="outside-open" open hidden><summary id="outsideLabel">表示期間外の未完了</summary><p class="outside-drag-tip">年・月の見出しにドラッグすると、期間の長さを保ったまま移動できます。</p><ul id="outsideList" aria-label="表示期間外の未完了プロジェクト"></ul></details>
 </div>
 <footer><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
@@ -466,12 +466,9 @@ $('showOutside').addEventListener('change',()=>{
  try{localStorage.setItem(showOutsideKey,$('showOutside').checked?'1':'0');}catch{}
  const first=firstShown();renderOutsideOpen(first,first+monthCount()-1);
 });
-const hideDoneKey='psb.hideDone.v1';
-try{$('hideDone').checked=localStorage.getItem(hideDoneKey)==='1';}catch{}
-$('hideDone').addEventListener('change',()=>{
- try{localStorage.setItem(hideDoneKey,$('hideDone').checked?'1':'0');}catch{}
- render();
-});
+const hideCompleted=()=>!$('showCompleted').checked;
+$('showCompleted').checked=false;
+$('showCompleted').addEventListener('change',render);
 function isMobileBoard(){return typeof window.matchMedia==='function'&&window.matchMedia('(max-width:700px)').matches;}
 function mobileEditor(open){
  if(open)$('form').classList.add('mobile-editor-open');else $('form').classList.remove('mobile-editor-open');
@@ -1311,9 +1308,9 @@ function renderOutsideOpen(first,last){
  list.replaceChildren(...nodes);
 }
 function renderUndated(){
- const items=rows.filter(r=>r.undated&&(!$('hideDone').checked||!r.done));
+ const items=rows.filter(r=>r.undated&&(!hideCompleted()||!r.done));
  $('undatedOpen').hidden=!items.length;
- $('undatedLabel').textContent='時期未定の予定（'+items.length+'件）';
+ $('undatedLabel').textContent='時期未定のプロジェクト（'+items.length+'件）';
  $('undatedList').replaceChildren(...items.map(r=>{
   const li=el('li'),b=el('button'),check=el('input'),title=el('span'),name=el('span',r.name);
   li.className='undated-item'+(r.done?' isDone':'');li.dataset.planId=r.id;
@@ -1353,7 +1350,7 @@ function renderMobileAgenda(){
  const host=$('mobileAgenda');
  if(!isMobileBoard()){host.replaceChildren();return;}
  const keepOpen=!!$('agendaOther')?.open;
- const now=todayMonth(),groups=mobileAgendaGroups(rows,now,$('hideDone').checked);
+ const now=todayMonth(),groups=mobileAgendaGroups(rows,now,hideCompleted());
  const dateLabelFor=r=>r.dateStart?(r.dateStart===r.dateEnd?r.dateStart.replaceAll('-','/'):r.dateStart.replaceAll('-','/')+'〜'+r.dateEnd.replaceAll('-','/')):format(r.start,r.end);
  const blocks=groups.map((arr,index)=>{
   const isOther=index===2,block=el(isOther?'details':'section'),header=el(isOther?'summary':'h2');
@@ -1388,7 +1385,7 @@ function render(){
  renderCalendar();refreshCategoryOptions();const target=$('rows');target.replaceChildren();
  const months=monthCount(),first=firstShown(),last=first+months-1;
  const inRange=rows.filter(r=>!r.undated&&r.start<=last&&r.end>=first);
- const hiddenDone=$('hideDone').checked;
+ const hiddenDone=hideCompleted();
  const visible=hiddenDone?inRange.filter(r=>!r.done):inRange;
  renderOutsideOpen(first,last);
  $('empty').hidden=visible.length>0;
@@ -1430,7 +1427,7 @@ function render(){
     const rendered=$('rows').children;
     const nextRow=rendered[Math.min(ix,rendered.length-1)];
     const nextCheck=nextRow?.querySelector?.('input');
-    if(nextCheck)nextCheck.focus();else $('hideDone').focus();
+    if(nextCheck)nextCheck.focus();else $('showCompleted').focus();
     report(r.name+(done?'を完了にしました。':'を未完了に戻しました。'));
    }else{check.checked=!!r.done;check.disabled=false;}
   });
@@ -1500,7 +1497,7 @@ function outputRows(items,first,last,hideDone){
 function renderPrintBoard(){
  const target=$('printBoard');target.replaceChildren();
  if(!account)return;
- const hide=$('hideDone').checked;
+ const hide=hideCompleted();
  const first=firstShown(),width=monthCount(),sections=span===1?[[first,width]]:Array.from({length:span},(_,i)=>[first+i*12,12]);
  for(const [lo,n] of sections){
   const hi=lo+n-1, box=el('section'),h=el('h1','Project Schedule Board'),title=el('p',pretty(lo)+'〜'+pretty(hi)+(hide?'（未完了のみ）':''));
@@ -1531,7 +1528,7 @@ function renderPrintBoard(){
 }
 window.addEventListener?.('beforeprint',renderPrintBoard);
 $('print').addEventListener('click',()=>{if(account){renderPrintBoard();window.print();}});
-function workbookFor(items, first=firstShown(), months=monthCount(), hideDone=$('hideDone').checked){
+function workbookFor(items, first=firstShown(), months=monthCount(), hideDone=hideCompleted()){
  const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
  const relationships='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
  const packageRels='http://schemas.openxmlformats.org/package/2006/relationships';
