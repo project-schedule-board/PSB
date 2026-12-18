@@ -82,6 +82,10 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 #timeline.fit-two .track{overflow:hidden}
 #timeline.fit-two thead th:not(.rowTitle):not(.yearBand){padding-inline:0;font-variant-numeric:tabular-nums;font-size:clamp(.55rem,1.3vw,.875rem)}
 .board-exports{display:flex;flex-wrap:wrap;gap:8px}
+.chart-controls{display:flex;justify-content:flex-end;margin:-8px 0 9px}
+.hide-completed{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:3px 2px;color:var(--quiet);cursor:pointer}
+.hide-completed input{margin:0;width:1.05rem;height:1.05rem;min-height:0;accent-color:var(--ink)}
+@media print{.chart-controls{display:none!important}}
 @media(max-width:700px){
  #timeline.fit-two col.project{width:clamp(78px,24vw,138px)}
  #timeline.fit-two .itemLabel{padding-left:5px;gap:4px}
@@ -147,6 +151,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <button id="save" class="primary" type="submit">追加</button>
 <button id="cancel" type="button" hidden>取消</button>
 </form>
+<div class="chart-controls"><label class="hide-completed"><input id="hideDone" type="checkbox" aria-controls="timeline">完了した予定を隠す</label></div>
 <section class="chart" tabindex="0" aria-label="月別のガント表。狭い画面では横にスクロールできます">
 <table id="timeline" aria-label="月別のガント表">
 <colgroup id="columns"><col class="project"></colgroup>
@@ -161,6 +166,12 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 const $=id=>document.getElementById(id);
 let rows=[], year=2027, span=1, editId=null, endTouched=false, dayTouched=false, busy=false;
 let rev=0, account='', legacy=null, getDedicatedToken=null, loadSeq=0, displayName='';
+const hideDoneKey='psb.hideDone.v1';
+try{$('hideDone').checked=localStorage.getItem(hideDoneKey)==='1';}catch{}
+$('hideDone').addEventListener('change',()=>{
+ try{localStorage.setItem(hideDoneKey,$('hideDone').checked?'1':'0');}catch{}
+ render();
+});
 function showBoard(show){
  $('board').hidden=!show;$('authScreen').hidden=show;
 }
@@ -265,8 +276,14 @@ function edit(r){
 }
 function render(){
  renderCalendar();$('year').value=String(year);const target=$('rows');target.replaceChildren();
- const months=span*12,first=year*12,last=first+months-1, visible=rows.filter(r=>r.start<=last&&r.end>=first);
+ const months=span*12,first=year*12,last=first+months-1;
+ const inRange=rows.filter(r=>r.start<=last&&r.end>=first);
+ const hiddenDone=$('hideDone').checked;
+ const visible=hiddenDone?inRange.filter(r=>!r.done):inRange;
  $('empty').hidden=visible.length>0;
+ if(account)$('empty').textContent=hiddenDone&&inRange.length>0
+  ?'この表示期間の予定はすべて完了しています。'
+  :'この表示期間に予定はありません。';
  for(const r of visible){
   const tr=el('tr'),label=el('th'),button=el('button',r.name),cell=el('div'),check=el('input');
   tr.className=r.done?'isDone':'';
@@ -280,8 +297,10 @@ function render(){
    if(await write(next)){
     render();
     const ix=visible.findIndex(item=>item.id===r.id);
-    const node=$('rows').children[ix];
-    node?.querySelector?.('input')?.focus();
+    const rendered=$('rows').children;
+    const nextRow=rendered[Math.min(ix,rendered.length-1)];
+    const nextCheck=nextRow?.querySelector?.('input');
+    if(nextCheck)nextCheck.focus();else $('hideDone').focus();
     report(r.name+(done?'を完了にしました。':'を未完了に戻しました。'));
    }else{check.checked=!!r.done;check.disabled=false;}
   });
