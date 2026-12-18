@@ -200,6 +200,20 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
  .psb-print-block .print-bar{display:block;position:absolute;top:2mm;bottom:2mm;background:var(--print-fill);print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .psb-print-block .print-done th{color:#526872}
 }
+
+.rowTitle .reorder-grip{flex:none;display:grid;place-items:center;width:24px;min-height:36px;padding:0;border-radius:5px;color:#526872;background:transparent;cursor:grab;touch-action:none;user-select:none}
+.rowTitle .reorder-grip::before{content:"";width:10px;height:15px;background:radial-gradient(circle,#587584 1.2px,transparent 1.6px) 0 0/5px 5px}
+.rowTitle .reorder-grip:hover,.rowTitle .reorder-grip:focus-visible{background:#e6f3f2}
+.rowTitle .reorder-grip:active{cursor:grabbing}
+.itemName{min-width:0}
+.reorder-source .itemLabel,.reorder-source .bar{opacity:.5}
+.reorder-before>.rowTitle,.reorder-before>.track{box-shadow:inset 0 3px #207d89}
+.reorder-after>.rowTitle,.reorder-after>.track{box-shadow:inset 0 -3px #207d89}
+.board-summary{order:3;display:flex;gap:7px;flex-wrap:wrap;font-size:.875rem}
+.board-summary span{padding:5px 9px;border-radius:8px;background:#edf5f4;color:#24544e}
+.board-summary span:first-child{background:#fff3d4;color:#6e4615}
+@media(max-width:700px){.rowTitle .reorder-grip{width:19px;min-height:40px}.board-summary{font-size:.8125rem}}
+@media print{.board-summary,.reorder-grip{display:none!important}}
 </style>
 <main id="authScreen" class="auth-shell">
 <div class="auth-card">
@@ -258,8 +272,9 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <p id="empty" hidden>この年の予定はまだありません。</p>
 </section>
 <p id="overlapHint" class="overlap-hint" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+<div id="boardSummary" class="board-summary" aria-label="月別の予定の重なり" hidden></div>
 </div>
-<footer><div><p>行の名前かバーを押すと編集できます。<span class="resize-note">バーの端をドラッグすると期間を変更できます。</span>予定はログインしたアカウントに保存されます。</p><p id="status" role="status" aria-live="polite"></p></div><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
+<footer><div><p>行の名前かバーを押すと編集できます。名前の横のつまみで並べ替えられます。<span class="resize-note">バーの端をドラッグすると期間を変更できます。</span>予定はログインしたアカウントに保存されます。</p><p id="status" role="status" aria-live="polite"></p></div><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
 <div id="printBoard"></div>
 </main>
 <script>
@@ -337,6 +352,30 @@ function overlapPeak(items,excludeId,start,end){
  }
  return {month,others:peak};
 }
+function monthLoadSummary(items,first,months){
+ const counts=Array(months).fill(0);
+ for(const row of items){
+  if(row.done)continue;
+  for(let m=Math.max(row.start,first);m<=Math.min(row.end,first+months-1);m++)counts[m-first]++;
+ }
+ const max=Math.max(...counts),min=Math.min(...counts);
+ if(max<2||max===min)return [];
+ const peak=counts.indexOf(max);
+ const nextLow=counts.findIndex((n,i)=>i>peak&&n===min);
+ const low=nextLow<0?counts.indexOf(min):nextLow;
+ return [{month:first+peak,count:max,peak:true},{month:first+low,count:min,peak:false}];
+}
+function renderSummary(suppress=false){
+ const box=$('boardSummary');
+ const data=account&&!suppress?monthLoadSummary(rows,year*12,span*12):[];
+ const labels=data.map(({month,count,peak})=>(span===1?short(month):pretty(month))+'：'+(peak?'予定が集中（'+count+'件）':count?'予定少なめ（'+count+'件）':'未完了の予定なし'));
+ const key=labels.join('|');
+ if(box.getAttribute?.('data-summary')!==key){
+  box.replaceChildren(...labels.map(label=>el('span',label)));
+  box.setAttribute('data-summary',key);
+ }
+ box.hidden=!labels.length;
+}
 function updateOverlapHint(){
  const hint=$('overlapHint');
  let message='', others=0;
@@ -358,7 +397,7 @@ function updateOverlapHint(){
  }
  if(hint.textContent!==message)hint.textContent=message;
  hint.hidden=!message;
- hint.setAttribute('data-overlap',String(others>0));
+ hint.setAttribute('data-overlap',String(others>0));renderSummary(!!message);
 }
 for(const id of ['name','start','end','dateStart','dateEnd'])$(id).addEventListener('input',updateOverlapHint);
 // The form change event runs after start/end syncing on the individual field.
@@ -560,6 +599,72 @@ function bindResize(track,bar,r,edge,first,months,handles,handle){
  handle.addEventListener('pointercancel',cancel);
  handle.addEventListener('lostpointercapture',cancel);
 }
+
+function reorderedRows(items,visible,from,to){
+ if(from===to)return items;
+ const order=visible.slice();
+ order.splice(to,0,order.splice(from,1)[0]);
+ const ids=new Set(visible.map(row=>row.id));
+ let i=0;
+ return items.map(row=>ids.has(row.id)?order[i++]:row);
+}
+function wireRowReorder(grip,tr,visible,from,target){
+ const row=visible[from];
+ let drag=null,marked=null;
+ function clearMark(){
+  if(marked){marked.classList.remove('reorder-before','reorder-after');marked=null;}
+ }
+ function clear(){
+  clearMark();drag=null;tr.classList.remove('reorder-source');
+ }
+ function position(y){
+  const peers=Array.from(target.children);
+  if(peers[from]!==tr||peers.length!==visible.length)return from;
+  const others=peers.filter(item=>item!==tr);
+  let to=others.findIndex(item=>{const box=item.getBoundingClientRect();return y<box.top+box.height/2;});
+  if(to===-1)to=others.length;
+  clearMark();
+  if(to!==from){
+   marked=others[Math.min(to,others.length-1)];
+   marked.classList.add(to===others.length?'reorder-after':'reorder-before');
+  }
+  return to;
+ }
+ async function saveOrder(to){
+  if(to===from||!account||busy||target.children[from]!==tr)return;
+  if(await write(reorderedRows(rows,visible,from,to))){
+   render();
+   const dest=target.children[to]?.querySelector?.('.reorder-grip');
+   if(dest)dest.focus({preventScroll:true});
+   report(row.name+'を'+(to+1)+'番目に移動しました。');
+  }
+ }
+ grip.addEventListener('click',e=>e.preventDefault());
+ grip.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!account||busy||drag)return;
+  e.preventDefault();grip.focus({preventScroll:true});grip.setPointerCapture(e.pointerId);
+  drag={id:e.pointerId,y:e.clientY,moved:false};
+ });
+ grip.addEventListener('pointermove',e=>{
+  if(drag?.id!==e.pointerId)return;
+  if(!drag.moved&&Math.abs(e.clientY-drag.y)<5)return;
+  drag.moved=true;tr.classList.add('reorder-source');position(e.clientY);
+ });
+ grip.addEventListener('pointerup',e=>{
+  if(drag?.id!==e.pointerId)return;
+  const to=drag.moved?position(e.clientY):from;clear();return saveOrder(to);
+ });
+ grip.addEventListener('pointercancel',clear);
+ grip.addEventListener('lostpointercapture',clear);
+ grip.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&drag){
+   const id=drag.id;e.preventDefault();clear();if(grip.hasPointerCapture(id))grip.releasePointerCapture(id);return;
+  }
+  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
+  e.preventDefault();if(drag)return;
+  return saveOrder(clamp(from+(e.key==='ArrowUp'?-1:1),0,visible.length-1));
+ });
+}
 function render(){
  renderCalendar();$('year').value=String(year);const target=$('rows');target.replaceChildren();
  const months=monthCount(),first=firstShown(),last=first+months-1;
@@ -570,7 +675,7 @@ function render(){
  if(account)$('empty').textContent=hiddenDone&&inRange.length>0
   ?'この表示期間の予定はすべて完了しています。'
   :'この表示期間に予定はありません。';
- for(const r of visible){
+ for(const [from,r] of visible.entries()){
   const tr=el('tr'),label=el('th'),button=el('button',r.name),cell=el('div'),check=el('input');
   const crosses=Math.floor(r.start/12)!==Math.floor(r.end/12);
   const mobileMonth=m=>crosses?String(Math.floor(m/12)).slice(-2)+'/'+(m%12+1):short(m);
@@ -596,7 +701,13 @@ function render(){
     report(r.name+(done?'を完了にしました。':'を未完了に戻しました。'));
    }else{check.checked=!!r.done;check.disabled=false;}
   });
-  label.scope='row';label.className='rowTitle';button.type='button';button.className='itemName';button.addEventListener('click',()=>edit(r));cell.append(check,button);label.append(cell);
+  label.scope='row';label.className='rowTitle';button.type='button';button.className='itemName';button.addEventListener('click',()=>edit(r));cell.append(check,button);
+  if(visible.length>1){
+   const grip=el('button');grip.type='button';grip.className='reorder-grip';grip.title='上下にドラッグして並べ替え';
+   grip.setAttribute('aria-label',r.name+'を並べ替え。上下キーでも移動できます');
+   wireRowReorder(grip,tr,visible,from,target);cell.append(grip);
+  }
+  label.append(cell);
   const track=el('td');track.colSpan=months;track.className='track';
   const bar=el('button');bar.type='button';bar.className='bar';
   const c=rowColors(r);
