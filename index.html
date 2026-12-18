@@ -423,7 +423,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <li>時期が決まっていない予定は「時期未定」で追加できます。</li>
 <li class="board-help-desktop">名前を上下にドラッグすると、並べ替えられます。</li>
 <li class="board-help-desktop">バーの中央を左右にドラッグすると、長さを変えずに移動できます。端をドラッグすると、長さを変更できます。</li>
-<li class="board-help-desktop">時期未定のカードをガント表のマスに置くと、その月に追加できます。バーは「時期未定」の欄へ戻せます。</li>
+<li class="board-help-desktop">時期未定のカードをガント表のマスに置くと、その月に追加できます。バーやプロジェクト名は「時期未定」の欄へ戻せます。</li>
 <li class="board-help-mobile">スマホでは今月・来月を表示します。前後の予定は「そのほかの予定」から確認できます。</li>
 </ul><div class="board-help-video"><a href="https://youtu.be/LxB-pu42fmU?si=W0klrz__XHuCcp_u" target="_blank" rel="noopener noreferrer">YouTubeで解説動画を見る <span aria-hidden="true">↗</span></a></div></div></details></div>
 <section class="chart" tabindex="0" aria-label="月別のガント表。狭い画面では横にスクロールできます">
@@ -990,7 +990,6 @@ function bindBarMove(track,bar,row,first,months,handles){
  if(!matchMedia('(min-width:701px) and (any-pointer:fine)').matches)return;
  const last=first+months-1;
  let drag=null,suppress=false,undatedTarget=null;
- const undatedHit=e=>{const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('#undatedOpen,#undatedDropZone');return n&&!n.hidden?n:null;};
  function showUndatedTarget(n){if(n!==undatedTarget){undatedTarget?.classList.remove('undated-hot');n?.classList.add('undated-hot');undatedTarget=n;}}
  bar.classList.add('can-move');
  bar.title+='（左右にドラッグで移動・時期未定の欄にドロップで日程を外す）';
@@ -1030,12 +1029,12 @@ function bindBarMove(track,bar,row,first,months,handles){
    drag.active=true;track.classList.add('is-moving');
    if(!editId)$('board').classList.add('dragging-to-undated');
   }
-  const target=!editId?undatedHit(e):null;showUndatedTarget(target);
+  const target=!editId?undatedDropAt(e):null;showUndatedTarget(target);
   paintResizableBar(bar,target?row:preview(e),first,months,handles);
  });
  function stop(e,cancel){
   if(drag?.id!==e.pointerId)return;
-  const active=drag.active,unschedule=active&&!cancel&&!editId&&undatedHit(e);
+  const active=drag.active,unschedule=active&&!cancel&&!editId&&undatedDropAt(e);
   const chartHit=active&&!cancel&&document.elementFromPoint(e.clientX,e.clientY)?.closest('.chart');
   const next=active&&!cancel&&!unschedule&&chartHit?preview(e):row;
   drag=null;track.classList.remove('is-moving');showUndatedTarget(null);$('board').classList.remove('dragging-to-undated');
@@ -1059,6 +1058,10 @@ function bindBarMove(track,bar,row,first,months,handles){
  });
 }
 
+function undatedDropAt(e){
+ const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('#undatedOpen,#undatedDropZone');
+ return n&&!n.hidden?n:null;
+}
 function reorderedRows(items,visible,from,to){
  if(from===to)return items;
  const order=visible.slice();
@@ -1069,9 +1072,15 @@ function reorderedRows(items,visible,from,to){
 }
 function wireRowReorder(grip,tr,visible,from,target){
  const row=visible[from];
- let drag=null,touch=null,skipClickUntil=0;
+ const desktopDrop=()=>matchMedia('(min-width:701px) and (any-pointer:fine)').matches;
+ let drag=null,touch=null,skipClickUntil=0,undatedTarget=null;
+ function markUndated(n){
+  if(n===undatedTarget)return;
+  undatedTarget?.classList.remove('undated-hot');
+  n?.classList.add('undated-hot');undatedTarget=n;
+ }
  function clear(){
-  drag=null;
+  drag=null;markUndated(null);$('board').classList.remove('dragging-to-undated');
   target.classList.remove('reorder-active');tr.classList.remove('reorder-source');
   for(const item of target.children)item.style.setProperty('--reorder-y','0px');
  }
@@ -1109,9 +1118,16 @@ function wireRowReorder(grip,tr,visible,from,target){
   const peers=Array.from(target.children);
   return {id,y,moved:false,scroll:window.scrollY||0,peers,bounds:peers.map(item=>item.getBoundingClientRect())};
  }
- function beginVisual(){target.classList.add('reorder-active');tr.classList.add('reorder-source');}
- async function finish(y){
-  const to=drag.moved?position(y):from;
+ function beginVisual(){
+  target.classList.add('reorder-active');tr.classList.add('reorder-source');
+  if(drag.id!=='touch'&&desktopDrop()&&!editId)$('board').classList.add('dragging-to-undated');
+ }
+ async function finish(y,event=null){
+  if(drag.moved&&event&&desktopDrop()&&!editId&&undatedDropAt(event)){
+   skipClickUntil=Date.now()+500;clear();await returnToUndated(row);return;
+  }
+  const inside=!event||!desktopDrop()||document.elementFromPoint(event.clientX,event.clientY)?.closest('.chart');
+  const to=drag.moved&&inside?position(y):from;
   if(drag.moved)skipClickUntil=Date.now()+500;
   if(to===from){clear();return;}
   const {bounds}=drag;
@@ -1128,9 +1144,13 @@ function wireRowReorder(grip,tr,visible,from,target){
  grip.addEventListener('pointermove',e=>{
   if(drag?.id!==e.pointerId)return;
   if(!drag.moved&&Math.abs(e.clientY-drag.y)<5)return;
-  drag.moved=true;beginVisual();position(e.clientY);
+  if(!drag.moved){drag.moved=true;beginVisual();}
+  const drop=desktopDrop()&&!editId?undatedDropAt(e):null;
+  markUndated(drop);
+  if(drop){for(const item of target.children)item.style.setProperty('--reorder-y','0px');}
+  else position(e.clientY);
  });
- grip.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId)return finish(e.clientY);});
+ grip.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId)return finish(e.clientY,e);});
  grip.addEventListener('touchstart',e=>{
   if(!account||busy||drag||e.touches.length!==1)return;
   const t=e.changedTouches[0];
@@ -1413,10 +1433,11 @@ function render(){
    }else{check.checked=!!r.done;check.disabled=false;}
   });
   label.scope='row';label.className='rowTitle';button.type='button';button.className='itemName';cell.append(check);
-  if(visible.length>1){
+  const nameDrop=matchMedia('(min-width:701px) and (any-pointer:fine)').matches;
+  if(visible.length>1||nameDrop){
    button.classList.add('can-reorder');
-   button.title=r.name+(r.category?'［'+r.category+'］':'')+'：クリックで編集・上下にドラッグで並べ替え';
-   button.setAttribute('aria-description',(r.category?'カテゴリ：'+r.category+'。':'')+'上下矢印キーでも並べ替えできます');
+   button.title=r.name+(r.category?'［'+r.category+'］':'')+'：クリックで編集'+(visible.length>1?'・上下にドラッグで並べ替え':'')+(nameDrop?'・「時期未定」にドロップで日程を外す':'');
+   button.setAttribute('aria-description',[r.category?'カテゴリ：'+r.category:'',visible.length>1?'上下矢印キーでも並べ替えできます':'',nameDrop?'「時期未定」へのドロップで日程を外せます':''].filter(Boolean).join('。'));
    wireRowReorder(button,tr,visible,from,target);
   }else{
    button.title=r.name+(r.category?'［'+r.category+'］':'')+'を編集';
