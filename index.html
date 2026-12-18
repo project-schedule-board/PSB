@@ -68,6 +68,9 @@ thead .rowTitle{background:#f7fafb}
 .resize-handle,.resize-note{display:none}
 @media(min-width:701px) and (any-pointer:fine){
  .resize-note{display:inline}
+ .bar.can-move{cursor:grab;user-select:none}
+ .track.is-moving .bar{cursor:grabbing;outline:2px solid #52789c;outline-offset:-1px}
+ .track.is-moving .resize-handle{pointer-events:none}
  .resize-handle{display:grid;place-items:center;position:absolute;z-index:2;top:10px;width:14px;height:36px;padding:0;transform:translateX(-50%);border:0;background:transparent;color:#243b52;cursor:ew-resize;touch-action:none;opacity:0;pointer-events:none}
  .resize-handle::before{content:"";width:6px;height:16px;border:1px solid #58758a;border-radius:3px;background:white;box-shadow:0 1px 3px #16354b30}
  .track:hover .resize-handle,.track:focus-within .resize-handle,.track.is-resizing .resize-handle{opacity:1;pointer-events:auto}
@@ -349,13 +352,13 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <div id="plannerBody">
 <form id="form" hidden>
 <label class="name">プロジェクト/ToDo<input id="name" required maxlength="100" placeholder="例：レビューの結果をまとめる"></label>
-<div class="category-field"><label id="tagFieldLabel">タグ（任意）</label><select id="categoryPicker" hidden aria-hidden="true" tabindex="-1"><option value="">タグなし</option><option value="new">新しいタグ</option></select><input id="category" type="hidden">
+<div class="category-field"><label id="tagFieldLabel">カテゴリ（任意）</label><select id="categoryPicker" hidden aria-hidden="true" tabindex="-1"><option value="">カテゴリなし</option><option value="new">新しいカテゴリ</option></select><input id="category" type="hidden">
 <div class="tag-control" role="group" aria-labelledby="tagFieldLabel">
-<span id="activeTag" class="tag-pill selected-tag" hidden><span id="activeTagName"></span><button id="clearTag" type="button" aria-label="この予定からタグを外す">×</button></span>
-<details id="tagPickerUI" class="tag-picker"><summary id="tagToggle">＋ タグ</summary><div class="tag-pop">
-<div id="tagChoices" class="tag-choices" aria-label="既存のタグ"></div>
-<div class="tag-new"><input id="tagDraft" type="text" maxlength="24" autocomplete="off" aria-label="新しいタグ名" placeholder="新しいタグ名"><button id="attachTag" type="button">付ける</button></div>
-<button id="openTagManager" type="button" class="tag-manage-link">タグを管理</button>
+<span id="activeTag" class="tag-pill selected-tag" hidden><span id="activeTagName"></span><button id="clearTag" type="button" aria-label="この予定からカテゴリを外す">×</button></span>
+<details id="tagPickerUI" class="tag-picker"><summary id="tagToggle">＋ カテゴリ</summary><div class="tag-pop">
+<div id="tagChoices" class="tag-choices" aria-label="既存のカテゴリ"></div>
+<div class="tag-new"><input id="tagDraft" type="text" maxlength="24" autocomplete="off" aria-label="新しいカテゴリ名" placeholder="新しいカテゴリ名"><button id="attachTag" type="button">付ける</button></div>
+<button id="openTagManager" type="button" class="tag-manage-link">カテゴリを管理</button>
 </div></details></div></div>
 <label class="mode"><input id="precise" type="checkbox">日付まで指定</label>
 <label id="startMonth">開始月<input class="month-input" id="start" type="text" placeholder="例：2027/4" required maxlength="20" autocomplete="off"></label>
@@ -369,7 +372,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <div class="chart-controls"><button id="mobileEditorToggle" type="button" class="primary" aria-expanded="false" aria-controls="form">＋ 予定を追加</button><label class="hide-completed"><input id="hideDone" type="checkbox" aria-controls="timeline">完了した予定を隠す</label><label class="hide-completed outside-toggle"><input id="showOutside" type="checkbox" aria-controls="outsideOpen" checked>期間外の未完了を表示</label><details id="boardHelp" class="board-help"><summary>使い方</summary><div class="board-help-panel"><ul>
 <li>名前かバーを押すと、予定を編集できます。</li>
 <li class="board-help-desktop">名前を上下にドラッグすると、並べ替えられます。</li>
-<li class="board-help-desktop">バーの端をドラッグすると、期間を変更できます。</li>
+<li class="board-help-desktop">バーの中央を左右にドラッグすると、長さを変えずに移動できます。端をドラッグすると、長さを変更できます。</li>
 <li class="board-help-mobile">名前を長押しして上下に動かすと、並べ替えられます。</li>
 </ul><div class="board-help-video"><a href="https://youtu.be/LxB-pu42fmU?si=W0klrz__XHuCcp_u" target="_blank" rel="noopener noreferrer">YouTubeで解説動画を見る <span aria-hidden="true">↗</span></a></div></div></details></div>
 <section class="chart" tabindex="0" aria-label="月別のガント表。狭い画面では横にスクロールできます">
@@ -386,13 +389,13 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <footer><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
 <div id="toast" hidden><p id="status" role="status" aria-live="polite" aria-atomic="true"></p><button id="toastClose" type="button" aria-label="通知を閉じる">×</button></div>
 <dialog id="tagManager" class="tag-manager" aria-labelledby="tagManagerTitle">
-<div class="tag-manager-head"><h2 id="tagManagerTitle">タグの管理</h2><button id="closeTagManager" type="button" aria-label="閉じる">×</button></div>
-<label for="tagManageSelect">変更するタグ</label><select id="tagManageSelect"></select>
+<div class="tag-manager-head"><h2 id="tagManagerTitle">カテゴリの管理</h2><button id="closeTagManager" type="button" aria-label="閉じる">×</button></div>
+<label for="tagManageSelect">変更するカテゴリ</label><select id="tagManageSelect"></select>
 <p id="tagManageCount" class="tag-help"></p>
 <label for="tagRename">新しい名前</label><input id="tagRename" type="text" maxlength="24" autocomplete="off">
 <p id="tagManageStatus" class="tag-help" role="status"></p>
-<div id="tagManageActions" class="tag-manager-actions"><button id="tagDeleteAsk" type="button">タグを削除…</button><button id="tagSaveName" type="button" class="primary">名前を変更</button></div>
-<div id="tagDeleteConfirm" hidden><p id="tagDeleteQuestion"></p><div class="tag-manager-actions"><button id="tagDeleteCancel" type="button">キャンセル</button><button id="tagDeleteApply" type="button" class="tag-delete">タグだけ削除</button></div></div>
+<div id="tagManageActions" class="tag-manager-actions"><button id="tagDeleteAsk" type="button">カテゴリを削除…</button><button id="tagSaveName" type="button" class="primary">名前を変更</button></div>
+<div id="tagDeleteConfirm" hidden><p id="tagDeleteQuestion"></p><div class="tag-manager-actions"><button id="tagDeleteCancel" type="button">キャンセル</button><button id="tagDeleteApply" type="button" class="tag-delete">カテゴリだけ削除</button></div></div>
 </dialog>
 <div id="printBoard"></div>
 </main>
@@ -490,8 +493,8 @@ function categoryFields(){
  $('activeTag').hidden=!category;$('activeTagName').textContent=category;
  $('activeTag').title=category;
  if(category)tagColors($('activeTag'),category);
- $('tagToggle').textContent=category?'変更':'＋ タグ';
- $('colorLegend').textContent=category?'タグの色':'バーの色';
+ $('tagToggle').textContent=category?'変更':'＋ カテゴリ';
+ $('colorLegend').textContent=category?'カテゴリの色':'バーの色';
  $('barColors').hidden=!(category||editId);
  if($('tagPickerUI').open)drawTagChoices();
 }
@@ -526,13 +529,13 @@ function tagNames(){return [...new Set(rows.map(r=>r.category).filter(Boolean))]
 function manageMode(removing=false){
  $('tagDeleteConfirm').hidden=!removing;$('tagManageActions').hidden=removing;
  const name=$('tagManageSelect').value,group=rows.filter(r=>r.category===name);
- $('tagManageCount').textContent=name?group.length+'件の予定で使用中':'管理するタグはまだありません。タグを付けて予定を保存すると、ここに表示されます。';
+ $('tagManageCount').textContent=name?group.length+'件の予定で使用中':'管理するカテゴリはまだありません。カテゴリを付けて予定を保存すると、ここに表示されます。';
  $('tagDeleteQuestion').textContent='「'+name+'」を'+group.length+'件の予定から外します。予定とバーの色は残ります。';
  $('tagRename').disabled=!name;$('tagSaveName').disabled=!name;$('tagDeleteAsk').disabled=!name;
 }
 function refreshTagManager(preferred=''){
  const select=$('tagManageSelect'),names=tagNames();select.replaceChildren();
- if(!names.length)addOption(select,'','タグなし');
+ if(!names.length)addOption(select,'','カテゴリなし');
  for(const name of names)addOption(select,name,name);
  if(names.includes(preferred))select.value=preferred;
  select.disabled=!names.length;$('tagRename').value=select.value;
@@ -565,7 +568,7 @@ async function saveTagChange(removing=false){
  const from=$('tagManageSelect').value,to=removing?'':categoryOf($('tagRename').value),status=$('tagManageStatus');
  if(!from||!rows.some(r=>r.category===from))return;
  if(!removing&&(!to||to===from||tagNames().includes(to))){
-  status.textContent=!to?'新しい名前を入力してください。':to===from?'変更する名前を入力してください。':'同じ名前のタグがすでにあります。';
+  status.textContent=!to?'新しい名前を入力してください。':to===from?'変更する名前を入力してください。':'同じ名前のカテゴリがすでにあります。';
   $('tagRename').focus();return;
  }
  const chosen=selectedCategory();
@@ -573,7 +576,7 @@ async function saveTagChange(removing=false){
  render();
  if(chosen===from)chooseTag(to);
  else categoryFields();
- refreshTagManager(to);status.textContent=removing?'タグを削除しました。予定はそのままです。':'「'+to+'」に変更しました。';
+ refreshTagManager(to);status.textContent=removing?'カテゴリを削除しました。予定はそのままです。':'「'+to+'」に変更しました。';
  if(tagNames().length)$('tagManageSelect').focus();else $('closeTagManager').focus();
 }
 $('tagSaveName').addEventListener('click',()=>saveTagChange());
@@ -914,6 +917,78 @@ function bindResize(track,bar,r,edge,first,months,handles,handle){
  handle.addEventListener('lostpointercapture',cancel);
 }
 
+function planShiftedOnBoard(row,step,first,last){
+ if(!Number.isInteger(step)||step===0)return row;
+ const moved=planMovedToMonth(row,row.start+step);
+ if(!moved||moved.end<first||moved.start>last)return row;
+ return moved;
+}
+function bindBarMove(track,bar,row,first,months,handles){
+ if(!matchMedia('(min-width:701px) and (any-pointer:fine)').matches)return;
+ const last=first+months-1;
+ let drag=null,suppress=false;
+ bar.classList.add('can-move');
+ bar.title+='（クリックで編集・左右にドラッグで移動）';
+ bar.setAttribute('aria-description','左右矢印キーでも1か月ずつ移動できます');
+ async function commit(next){
+  if(next===row)return;
+  if(busy||!account||!await write(rows.map(r=>r.id===row.id?next:r))){
+   paintResizableBar(bar,row,first,months,handles);return;
+  }
+  if(editId===row.id){
+   $('start').value=monthInput(next.start);$('end').value=monthInput(next.end);
+   $('dateStart').value=next.dateStart||dateOf(next.start,1);
+   $('dateEnd').value=next.dateEnd||dateOf(next.end,days(next.end));
+   endTouched=true;dayTouched=true;
+  }
+  const i=Array.from($('rows').children).indexOf(track.parentElement);
+  const focused=document.activeElement===bar;
+  render();
+  if(focused)$('rows').children[i]?.querySelector('.bar')?.focus({preventScroll:true});
+  report(row.name+'を'+(next.dateStart?next.dateStart+'〜'+next.dateEnd:format(next.start,next.end))+'に移動しました。');
+ }
+ function preview(e){
+  const dx=e.clientX-drag.x;
+  const distance=Math.abs(dx/drag.width*months);
+  return planShiftedOnBoard(row,Math.sign(dx)*Math.round(distance),first,last);
+ }
+ bar.addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.pointerType==='touch'||busy||!account||drag)return;
+  const width=track.getBoundingClientRect().width;if(width<=0)return;
+  drag={id:e.pointerId,x:e.clientX,width,active:false};suppress=false;
+  bar.setPointerCapture(e.pointerId);
+ });
+ bar.addEventListener('pointermove',e=>{
+  if(drag?.id!==e.pointerId)return;
+  if(!drag.active){
+   if(Math.abs(e.clientX-drag.x)<5)return;
+   drag.active=true;track.classList.add('is-moving');
+  }
+  paintResizableBar(bar,preview(e),first,months,handles);
+ });
+ function stop(e,cancel){
+  if(drag?.id!==e.pointerId)return;
+  const active=drag.active,next=active&&!cancel?preview(e):row;
+  drag=null;track.classList.remove('is-moving');
+  if(active){suppress=true;setTimeout(()=>{suppress=false;},0);paintResizableBar(bar,next,first,months,handles);}
+  if(next!==row)void commit(next);
+ }
+ bar.addEventListener('pointerup',e=>stop(e,false));
+ bar.addEventListener('pointercancel',e=>stop(e,true));
+ bar.addEventListener('lostpointercapture',e=>stop(e,true));
+ bar.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation();}},true);
+ bar.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&drag){
+   const id=drag.id;e.preventDefault();stop({pointerId:id},true);
+   if(bar.hasPointerCapture(id))bar.releasePointerCapture(id);return;
+  }
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  e.preventDefault();if(drag||busy||!account)return;
+  const next=planShiftedOnBoard(row,e.key==='ArrowLeft'?-1:1,first,last);
+  paintResizableBar(bar,next,first,months,handles);void commit(next);
+ });
+}
+
 function reorderedRows(items,visible,from,to){
  if(from===to)return items;
  const order=visible.slice();
@@ -1175,6 +1250,7 @@ function render(){
    handles[edge]=handle;bindResize(track,bar,r,edge,first,months,handles,handle);
   }
   paintResizableBar(bar,r,first,months,handles);
+  bindBarMove(track,bar,r,first,months,handles);
   track.append(bar,...Object.values(handles));tr.append(label,track);target.append(tr);
  }
  updateOverlapHint();
