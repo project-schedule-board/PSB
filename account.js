@@ -1,5 +1,5 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,onAuthStateChanged,signOut,updateProfile} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,onAuthStateChanged,signOut,updateProfile,reload} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 const $=id=>document.getElementById(id);
 const notice=t=>{$('authNotice').textContent=t;};
 try{
@@ -7,6 +7,10 @@ const res=await fetch('https://tsuki-gantt.takuro619.chatgpt.site/api/signup-con
 if(!res.ok)throw Error();
  const config=await res.json();
  const auth=initializeAuth(initializeApp(config),{persistence:[indexedDBLocalPersistence,browserLocalPersistence]});auth.languageCode='ja';
+ const verificationSettings={url:'https://project-schedule-board.github.io/PSB/?email=return',handleCodeInApp:false};
+ const landing=new URL(location.href);
+ const returnedFromEmail=landing.searchParams.get('email')==='return';
+ if(returnedFromEmail){landing.searchParams.delete('email');history.replaceState(null,'',landing);}
  let mode='login',locked=false;
  function setMode(next){
   mode=next;const registering=next==='register';
@@ -31,9 +35,10 @@ if(!res.ok)throw Error();
  let authSeq=0;
  onAuthStateChanged(auth,async user=>{
   const seq=++authSeq;
+  if(returnedFromEmail&&user&&!user.emailVerified){try{await reload(user);}catch{}if(seq!==authSeq)return;}
   buttonState(user);
-  if(!user){window.ganttAuthBridge.clear();setMode('login');return;}
-  if(!user.emailVerified){window.ganttAuthBridge.clear();notice('確認メールのリンクを開いたあと、一度ログアウトしてログインし直してください。');return;}
+  if(!user){window.ganttAuthBridge.clear();setMode('login');if(returnedFromEmail)notice('Project Schedule Board に戻りました。登録したメールアドレスとパスワードでログインしてください。');return;}
+  if(!user.emailVerified){window.ganttAuthBridge.clear();notice('Project Schedule Board の確認メールを開き、確認後に「続行」を押してください。');return;}
   notice('予定を読み込んでいます…');
   const ready=await window.ganttAuthBridge.load(()=>user.getIdToken(),user.displayName);
   if(seq!==authSeq)return;
@@ -57,8 +62,8 @@ if(!res.ok)throw Error();
      if(!displayName){notice('ユーザー名を入力してください。');$('signupName').focus();return;}
      const {user}=await createUserWithEmailAndPassword(auth,email,password);
      await updateProfile(user,{displayName});
-     await sendEmailVerification(user);
-     notice('確認メールを送りました。メールのリンクを開いてからログインしてください。');
+     await sendEmailVerification(user,verificationSettings);
+     notice('Project Schedule Board の確認メールを送りました。メールのリンクで確認したあと、「続行」でアプリに戻れます。');
     }else{
      const {user}=await signInWithEmailAndPassword(auth,email,password);
      if(!user.emailVerified)notice('メールアドレスの確認が必要です。メールをご確認ください。');
@@ -74,7 +79,7 @@ if(!res.ok)throw Error();
    notice('登録済みのアドレスなら、パスワード再設定メールが届きます。');
   });
  };
- $('verifyAgain').onclick=()=>run($('verifyAgain'),async()=>{if(auth.currentUser){await sendEmailVerification(auth.currentUser);notice('確認メールを再送しました。');}});
+ $('verifyAgain').onclick=()=>run($('verifyAgain'),async()=>{if(auth.currentUser){await sendEmailVerification(auth.currentUser,verificationSettings);notice('確認メールを再送しました。確認後に「続行」でアプリに戻れます。');}});
  $('profileNameForm').onsubmit=e=>{
   e.preventDefault();
   return run(e.currentTarget.querySelector('button'),async()=>{
