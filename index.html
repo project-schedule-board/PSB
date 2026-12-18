@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ja" data-member="on">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'unsafe-inline'; connect-src https://tsuki-gantt.takuro619.chatgpt.site https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="やりたい時期を月単位で並べるガント表。">
+<title>Project Schedule Board</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Hiragino Sans",sans-serif;color:#142c37;background:#eff4f5;line-height:1.55;--line:#d6e3e6;--ink:#155b61;--paper:#fff;--quiet:#425c67}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1240px;margin:auto;padding:clamp(18px,4.5vw,64px) clamp(14px,4vw,52px)}
+.view-options{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.logout{display:inline-flex;align-items:center;justify-content:center;font:inherit;font-weight:650;border:1px solid #aac1c7;border-radius:8px;background:white;color:inherit;padding:.55em .8em;min-height:42px;text-decoration:none;white-space:nowrap}.logout:hover{background:#e6f3f2}
+#profileNameForm{display:flex;gap:8px;align-items:end;padding:12px;max-width:440px}
+.itemLabel{display:flex;align-items:center;gap:8px;padding-left:12px}
+.itemCheck{width:1.125rem;height:1.125rem;min-height:0;margin:0;flex:0 0 auto;accent-color:var(--ink);cursor:pointer}
+.rowTitle .itemName{padding-left:2px}
+.isDone .itemName{color:#526872}
+.isDone .bar{background:color-mix(in srgb,var(--bg) 35%,white);color:#526872;border-color:#d9e3e4}
+.isDone .bar:hover{background:var(--bg)}
+
+header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.1;letter-spacing:-.055em;margin:0 0 10px}
+p{margin:0;color:var(--quiet)}
+button,input,select{font:inherit;border:1px solid #aac1c7;border-radius:8px;background:white;color:inherit;padding:.55em .8em;min-height:42px}
+button{cursor:pointer;font-weight:650}
+button:hover{background:#e6f3f2}
+:focus-visible{outline:3px solid #207d89;outline-offset:3px}
+.primary{background:var(--ink);color:white;border-color:var(--ink);white-space:nowrap}.primary:hover{background:#11484d}
+form{display:grid;grid-template-columns:minmax(155px,1fr) auto auto auto;gap:12px;align-items:end;padding:18px;margin:0 0 20px;background:var(--paper);border:1px solid var(--line);border-radius:14px}
+label{display:grid;gap:5px;font-size:.875rem;font-weight:650}
+input{width:100%;min-width:0}
+[hidden]{display:none!important}
+.chart{border:1px solid var(--line);border-radius:14px;background:var(--paper);overflow:auto}
+table{width:100%;min-width:var(--chart-width,820px);border-collapse:separate;border-spacing:0;table-layout:fixed}
+col.project{width:245px}
+th,td{border-bottom:1px solid var(--line)}
+thead th{font-size:.875rem;padding:12px 0;background:#f7fafb;color:var(--quiet)}
+thead th:first-child{text-align:left;padding-left:14px}
+tr:last-child td,tbody tr:last-child th{border-bottom:0}thead th{border-bottom:1px solid var(--line)!important}
+.rowTitle{position:sticky;left:0;z-index:1;background:#fff;text-align:left;box-shadow:1px 0 var(--line)}
+thead .rowTitle{background:#f7fafb}
+.rowTitle button{border:0;border-radius:0;display:block;width:100%;text-align:left;padding:11px 14px;overflow-wrap:anywhere;font-size:.94rem}
+.track{position:relative;padding:8px 0;height:56px;background:repeating-linear-gradient(to right,var(--line) 0px,var(--line) 1px,transparent 1px,transparent var(--step,8.333333%))}
+.bar{position:absolute;top:12px;bottom:12px;min-height:0;min-width:0;padding:0 5px;line-height:1;overflow:hidden;white-space:nowrap;font-size:.875rem;border:1px solid transparent;border-radius:7px;color:var(--fg);background:var(--bg);text-align:center}
+.bar:hover{background:var(--bg);border-color:var(--fg)}
+.bar:focus-visible{outline-offset:1px}
+footer{margin-top:14px;display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:start;font-size:.875rem}
+.account{margin:0 0 17px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.account a{color:var(--ink)}
+.mode{display:flex;align-items:center;gap:7px;min-height:42px}
+.mode input{min-height:0;width:1.05em;height:1.05em;accent-color:var(--ink)}
+#legacyImport{margin-bottom:14px}
+#delete{color:#9e2730}
+#empty{padding:24px}
+#status{min-height:1.55em}
+@media(max-width:700px){
+form{grid-template-columns:1fr 1fr;gap:9px;padding:13px}
+.name{grid-column:1/-1}
+#save{grid-column:1/-1}form.editing #save{grid-column:auto}
+col.project{width:155px}table{min-width:var(--mobile-width,730px)}
+}
+.yearBand{border-left:1px solid var(--line);text-align:left;padding-left:9px;color:var(--ink)}
+@media print{body{background:white}main{max-width:none;padding:0}form,footer,.view-options,#print,.account{display:none!important}.chart{overflow:visible}table{min-width:0}col.project{width:25%}.bar{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+<main>
+<header>
+<div><h1>Project Schedule Board</h1></div>
+<div class="view-options"><label>表示開始年<select id="year"></select></label><label>表示期間<select id="span"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select></label><a id="signout" class="logout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>ログアウト</a><button id="newSignout" type="button" hidden>ログアウト</button></div>
+</header>
+<div class="account" id="account"><p id="session">ログイン状態を確認中…</p></div>
+<section id="registration" hidden aria-label="Project Schedule Boardのアカウント">
+<form id="credentials">
+<label class="name">メールアドレス<input id="loginEmail" type="email" autocomplete="username" required maxlength="254"></label>
+<label id="signupNameGroup" hidden>ユーザー名<input id="signupName" type="text" autocomplete="nickname" maxlength="40" disabled></label>
+<label>パスワード<input id="loginPassword" type="password" autocomplete="current-password" required maxlength="128"></label>
+<button id="submitCredentials" class="primary" type="submit">ログイン</button>
+<button id="flipCredentials" type="button">新規登録</button>
+</form>
+<p id="authNotice" role="status"></p>
+
+<button id="recover" type="button">パスワード再設定</button>
+<button id="verifyAgain" type="button" hidden>確認メールを再送</button>
+</section>
+<form id="profileNameForm" hidden>
+<label>ユーザー名<input id="profileName" type="text" autocomplete="nickname" maxlength="40" required></label>
+<button type="submit">保存</button>
+</form>
+<button id="legacyImport" type="button" hidden>このブラウザの旧データを取り込む</button>
+<form id="form" hidden>
+<label class="name">プロジェクト/ToDo<input id="name" required maxlength="100" placeholder="例：レビューの結果をまとめる"></label>
+<label class="mode"><input id="precise" type="checkbox">日付まで指定</label>
+<label id="startMonth">開始月<select id="start" required></select></label>
+<label id="endMonth">終了月<select id="end" required></select></label>
+<label id="startDay" hidden>開始日<input id="dateStart" type="date" min="2000-01-01" max="2100-12-31" disabled></label>
+<label id="endDay" hidden>終了日<input id="dateEnd" type="date" min="2000-01-01" max="2100-12-31" disabled></label>
+<button id="save" class="primary" type="submit">追加</button>
+<button id="cancel" type="button" hidden>取消</button>
+</form>
+<section class="chart" tabindex="0" aria-label="月別のガント表。狭い画面では横にスクロールできます">
+<table id="timeline" aria-label="月別のガント表">
+<colgroup id="columns"><col class="project"></colgroup>
+<thead id="calendarHead"></thead><tbody id="rows"></tbody>
+</table>
+<p id="empty" hidden>この年の予定はまだありません。</p>
+</section>
+<footer><div><p>行の名前かバーを押すと編集できます。予定はログインしたアカウントに保存されます。</p><p id="status" role="status" aria-live="polite"></p></div><button id="delete" type="button" hidden>編集中の行を削除</button><button id="print" type="button">印刷・PDF</button></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let rows=[], year=2027, span=1, editId=null, endTouched=false, dayTouched=false, busy=false;
+let rev=0, account='', legacy=null, getDedicatedToken=null, loadSeq=0, displayName='';
+function greet(){ $('session').textContent=displayName?displayName+'さん、こんにちは。':'こんにちは。'; }
+try{
+ const data=JSON.parse(localStorage.getItem('tsuki-gantt.v1')||'null');
+ if(Array.isArray(data?.rows)&&data.rows.length)legacy=data.rows.filter(r=>r&&typeof r.name==='string'&&typeof r.id==='string'&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start<=r.end);
+}catch{}
+const palette=[['#d9efec','#155b61'],['#dfe9fa','#234f85'],['#f8e9cb','#6c4619'],['#e9e4f7','#514077']];
+const pretty=m=>Math.floor(m/12)+'年'+(m%12+1)+'月';
+const short=m=>(m%12+1)+'月';
+const monthOf=s=>Number(s.slice(0,4))*12+Number(s.slice(5,7))-1;
+const days=m=>new Date(Date.UTC(Math.floor(m/12),m%12+1,0)).getUTCDate();
+const dateOf=(m,d)=>Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+const dateLabel=s=>Number(s.slice(5,7))+'/'+Number(s.slice(8,10));
+const format=(a,b)=>a===b?pretty(a):pretty(a)+'〜'+pretty(b);
+const report=text=>{$('status').textContent=text;};
+async function write(next){
+ if(!account||busy)return false;
+ busy=true;$('save').disabled=true;$('delete').disabled=true;$('legacyImport').disabled=true;
+ try{
+  const auth=getDedicatedToken?{Authorization:'Bearer '+await getDedicatedToken()}:{};
+  const response=await fetch('https://tsuki-gantt.takuro619.chatgpt.site/api/board',{method:'PUT',credentials:'omit',headers:{...auth,'Content-Type':'application/json','X-Gantt-Account':account},body:JSON.stringify({rev,rows:next}),cache:'no-store'});
+  if(response.status===409){report('別の端末で表が変わりました。入力内容を控え、再読み込みしてからもう一度お試しください。');return false;}
+  if(response.status===401||response.status===403){report('ログイン状態が変わりました。入力内容を控え、再読み込みしてください。');return false;}
+  if(!response.ok){report('保存できませんでした。内容を確認して、もう一度お試しください。');return false;}
+  const data=await response.json();rev=data.rev;rows=next;return true;
+ }catch{report('通信できませんでした。接続を確認して、もう一度お試しください。');return false;}
+ finally{busy=false;$('save').disabled=false;$('delete').disabled=false;$('legacyImport').disabled=false;}
+}
+async function boot(){
+ const seq=++loadSeq;
+ try{
+  const auth=getDedicatedToken?{Authorization:'Bearer '+await getDedicatedToken()}:{};
+  const res=await fetch('https://tsuki-gantt.takuro619.chatgpt.site/api/board',{cache:'no-store',credentials:'omit',headers:auth});
+  if(seq!==loadSeq)return;
+  if(res.status===401){$('session').textContent='予定を保存するにはログインしてください。';return;}
+  if(!res.ok)throw Error();
+  const data=await res.json();
+  if(seq!==loadSeq)return;
+  rows=data.rows;rev=data.rev;account=data.account;
+  greet();
+  $('signout').hidden=!!getDedicatedToken;$('form').hidden=false;
+  $('legacyImport').hidden=!legacy?.length;
+  $('empty').textContent='この年の予定はまだありません。';render();
+ }catch{$('session').textContent='予定を読み込めませんでした。ページを再読み込みしてください。';}
+}
+function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
+function addOption(parent,value,text){const o=el('option',text);o.value=String(value);parent.append(o);}
+for(let y=2000;y<=2100;y++)addOption($('year'),y,y+'年');
+function renderCalendar(){
+ const months=span*12,t=$('timeline');
+ t.style.setProperty('--step',(100/months)+'%');
+ t.style.setProperty('--chart-width',(245+months*48)+'px');
+ t.style.setProperty('--mobile-width',(155+months*48)+'px');
+ const firstCol=el('col');firstCol.className='project';
+ const monthsCol=el('col');monthsCol.span=months;$('columns').replaceChildren(firstCol,monthsCol);
+ const group=el('tr'),head=el('tr'),label=el('th','プロジェクト/ToDo');
+ label.scope='col';label.className='rowTitle';label.rowSpan=2;group.append(label);
+ for(let y=year;y<year+span;y++){const th=el('th',y+'年');th.colSpan=12;th.className='yearBand';group.append(th);}
+ for(let i=0;i<months;i++){const th=el('th',(i%12+1)+'月');th.scope='col';th.setAttribute('aria-label',(year+Math.floor(i/12))+'年'+(i%12+1)+'月');head.append(th);}
+ $('calendarHead').replaceChildren(group,head);
+ $('span').value=String(span);
+ for(const o of $('year').options??[])o.disabled=Number(o.value)>2101-span;
+}
+function monthOptions(start,end){
+ for(const id of ['start','end']){
+  const s=$(id);s.replaceChildren();
+  for(let y=Math.min(year,Math.floor(start/12));y<=Math.min(2100,Math.max(year+span,Math.floor(end/12)));y++){
+   const group=el('optgroup');group.label=y+'年';
+   for(let m=0;m<12;m++)addOption(group,y*12+m,pretty(y*12+m));
+   s.append(group);
+  }
+ }
+ $('start').value=String(start);$('end').value=String(end);
+}
+function mode(on){
+ $('precise').checked=on;
+ for(const id of ['startMonth','endMonth'])$(id).hidden=on;
+ for(const id of ['start','end'])$(id).disabled=on;
+ for(const id of ['startDay','endDay'])$(id).hidden=!on;
+ for(const id of ['dateStart','dateEnd']){$(id).disabled=!on;$(id).required=on;}
+}
+function reset(focus=false){
+ editId=null;endTouched=false;dayTouched=false;mode(false);
+ $('dateStart').value=$('dateEnd').value='';
+ $('form').classList.remove('editing');$('save').textContent='追加';
+ $('name').value='';$('cancel').hidden=true;$('delete').hidden=true;
+ monthOptions(year*12,year*12);
+ if(focus)$('name').focus();
+}
+function edit(r){
+ if(busy||!account)return;
+ editId=r.id;endTouched=true;dayTouched=true;$('form').classList.add('editing');
+ $('name').value=r.name;monthOptions(r.start,r.end);
+ $('dateStart').value=r.dateStart||dateOf(r.start,1);$('dateEnd').value=r.dateEnd||dateOf(r.end,days(r.end));
+ mode(!!r.dateStart);
+ $('save').textContent='変更を保存';$('cancel').hidden=false;$('delete').hidden=false;
+ $('name').focus();$('name').select();report('編集中：'+r.name);
+}
+function render(){
+ renderCalendar();$('year').value=String(year);const target=$('rows');target.replaceChildren();
+ const months=span*12,first=year*12,last=first+months-1, visible=rows.filter(r=>r.start<=last&&r.end>=first);
+ $('empty').hidden=visible.length>0;
+ for(const r of visible){
+  const tr=el('tr'),label=el('th'),button=el('button',r.name),cell=el('div'),check=el('input');
+  tr.className=r.done?'isDone':'';
+  cell.className='itemLabel';
+  check.type='checkbox';check.className='itemCheck';check.checked=!!r.done;
+  check.setAttribute('aria-label',r.name+'の完了');
+  check.addEventListener('change',async()=>{
+   if(busy||!account){check.checked=!!r.done;return;}
+   const done=check.checked;check.disabled=true;
+   const next=rows.map(row=>row.id!==r.id?row:{...row,done});
+   if(await write(next)){
+    render();
+    const ix=visible.findIndex(item=>item.id===r.id);
+    const node=$('rows').children[ix];
+    node?.querySelector?.('input')?.focus();
+    report(r.name+(done?'を完了にしました。':'を未完了に戻しました。'));
+   }else{check.checked=!!r.done;check.disabled=false;}
+  });
+  label.scope='row';label.className='rowTitle';button.type='button';button.className='itemName';button.addEventListener('click',()=>edit(r));cell.append(check,button);label.append(cell);
+  const track=el('td');track.colSpan=months;track.className='track';
+  const low=Math.max(r.start,first),high=Math.min(r.end,last);
+  const startFraction=r.dateStart&&low===r.start?(Number(r.dateStart.slice(8,10))-1)/days(low):0;
+  const endFraction=r.dateEnd&&high===r.end?Number(r.dateEnd.slice(8,10))/days(high):1;
+  const range=r.dateStart?(r.dateStart===r.dateEnd?dateLabel(r.dateStart):dateLabel(r.dateStart)+'〜'+dateLabel(r.dateEnd)):(low===high?short(low):short(low)+'〜'+short(high));
+  const bar=el('button',range);bar.type='button';bar.className='bar';
+  const c=palette[Array.from(r.id).reduce((a,b)=>a+b.charCodeAt(0),0)%palette.length];
+  bar.style.setProperty('--bg',c[0]);bar.style.setProperty('--fg',c[1]);
+  bar.style.left='calc('+((low-first+startFraction)/months*100)+'% + '+(r.dateStart?'0':'3')+'px)';
+  bar.style.width=r.dateStart?'max(8px, '+((high-low+endFraction-startFraction)/months*100)+'%)':'calc('+((high-low+1)/months*100)+'% - 6px)';
+  if(r.dateStart && low===high && endFraction-startFraction<.65)bar.textContent='';
+  bar.title=r.name+'：'+(r.dateStart?r.dateStart+'〜'+r.dateEnd:format(r.start,r.end));
+  bar.setAttribute('aria-label',bar.title+'を編集');bar.addEventListener('click',()=>edit(r));
+  track.append(bar);tr.append(label,track);target.append(tr);
+ }
+}
+$('span').addEventListener('change',()=>{if(busy){$('span').value=String(span);return;}span=Number($('span').value);year=Math.min(year,2101-span);if(!editId)monthOptions(year*12,year*12);render();});
+$('year').addEventListener('change',()=>{if(busy){$('year').value=String(year);return;}year=Number($('year').value);reset();render();report('');});
+$('start').addEventListener('change',()=>{if(!endTouched||Number($('end').value)<Number($('start').value))$('end').value=$('start').value;});
+$('end').addEventListener('change',()=>{endTouched=true;});
+$('precise').addEventListener('change',()=>{
+ const on=$('precise').checked;
+ if(on){
+  const a=Number($('start').value),b=Number($('end').value);
+  $('dateStart').value=dateOf(a,1);$('dateEnd').value=dateOf(b,days(b));dayTouched=false;
+ }else if($('dateStart').value&&$('dateEnd').value)monthOptions(monthOf($('dateStart').value),monthOf($('dateEnd').value));
+ mode(on);
+});
+$('dateStart').addEventListener('change',()=>{if($('dateStart').value&&(!dayTouched||$('dateEnd').value<$('dateStart').value))$('dateEnd').value=$('dateStart').value;});
+$('dateEnd').addEventListener('change',()=>{dayTouched=true;});
+$('cancel').addEventListener('click',()=>{if(!busy){reset(true);report('編集を取り消しました。');}});
+$('print').addEventListener('click',()=>window.print());
+$('form').addEventListener('submit',async e=>{
+ e.preventDefault();if(busy)return;
+ const name=$('name').value.trim(),exact=$('precise').checked;
+ const a=exact?$('dateStart').value:null,b=exact?$('dateEnd').value:null;
+ const start=exact?monthOf(a):Number($('start').value),end=exact?monthOf(b):Number($('end').value);
+ if(!name){report('名前を入力してください。');$('name').focus();return;}
+ if(end<start||(exact&&b<a)){report('終了は開始と同じか、その後にしてください。');$(exact?'dateEnd':'end').focus();return;}
+ if(!editId&&rows.length>=500){report('予定は500件まで保存できます。');return;}
+ const changed=!!editId;
+ const next={name,start,end,id:editId||crypto.randomUUID(),...(exact?{dateStart:a,dateEnd:b}:{}),...(changed&&rows.find(r=>r.id===editId)?.done?{done:true}:{})};
+ if(!await write(changed?rows.map(r=>r.id===editId?next:r):[...rows,next]))return;
+ if(start>year*12+span*12-1||end<year*12)year=Math.min(Math.floor(start/12),2101-span);
+ render();reset(true);report(name+(changed?'を更新しました。':'を追加しました。'));
+});
+$('delete').addEventListener('click',async()=>{
+ const r=rows.find(row=>row.id===editId);if(busy||!r||!window.confirm('「'+r.name+'」を表から削除しますか？'))return;
+ if(!await write(rows.filter(row=>row.id!==r.id)))return;
+ render();reset(true);report(r.name+'を削除しました。');
+});
+$('legacyImport').addEventListener('click',async()=>{
+ if(busy||!legacy?.length||!window.confirm('このブラウザにある以前の予定を、いまログインしているアカウントに追加しますか？'))return;
+ const merged=new Map(rows.map(r=>[r.id,r]));
+ for(const r of legacy)if(!merged.has(r.id))merged.set(r.id,{id:r.id,name:r.name,start:r.start,end:r.end});
+ if(merged.size>500){report('取り込むと500件を超えるため、保存できません。');return;}
+ if(!await write([...merged.values()]))return;
+ legacy=null;$('legacyImport').hidden=true;
+ try{localStorage.removeItem('tsuki-gantt.v1');}catch{}
+ render();reset();report('以前の予定をこのアカウントに取り込みました。');
+});
+reset();$('empty').textContent='予定を読み込んでいます…';render();
+window.ganttAuthBridge={
+ load:async(tokenSource,name)=>{getDedicatedToken=tokenSource;displayName=name||'';account='';rows=[];rev=0;$('form').hidden=true;render();await boot();},
+ name:(name)=>{displayName=name||'';if(account)greet();},
+ clear:()=>{loadSeq++;getDedicatedToken=null;rows=[];account='';rev=0;$('form').hidden=true;$('legacyImport').hidden=true;reset();render();}
+};
+if(false)boot();
+else{
+ $('session').textContent='メールアドレスで登録・ログインできます。';
+ $('empty').textContent='ログインすると、自分の予定が表示されます。';
+ 
+}
+</script>
+<script type="module" src="./account.js"></script>
+</html>
