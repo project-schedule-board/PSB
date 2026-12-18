@@ -249,6 +249,18 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 .board-help-panel{position:absolute;z-index:9;right:0;top:calc(100% + 6px);width:min(21rem,calc(100vw - 34px));padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:white;box-shadow:0 4px 18px #142c3726;text-align:left}
 .board-help-panel ul{margin:0;padding-left:1.1rem;color:var(--quiet);font-size:.875rem;line-height:1.65}
 .board-help-video{margin-top:9px;padding-top:8px;border-top:1px solid var(--line);font-size:.875rem}.board-help-video a{display:inline-flex;align-items:center;gap:5px;min-height:32px;color:#155b61;font-weight:650;text-underline-offset:3px}.board-help-video a:focus-visible{outline:2px solid #155b61;outline-offset:3px;border-radius:2px}
+
+.outside-open{margin-top:12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}
+.outside-open summary{cursor:pointer;padding:10px 12px;font-weight:650;font-size:.9rem}
+.outside-open ul{list-style:none;padding:0 12px 8px;margin:0;max-height:17rem;overflow:auto}
+.outside-open li+li{border-top:1px solid var(--line)}
+.outside-open button{display:flex;gap:10px;justify-content:space-between;align-items:center;width:100%;text-align:left;background:none;border:0;padding:9px 2px;min-height:44px;font-size:.86rem;line-height:1.45;cursor:pointer;color:var(--ink);border-radius:5px}
+.outside-open button:hover,.outside-open button:focus-visible{background:#ebf5f4}
+.outside-open .outside-name{overflow-wrap:anywhere;min-width:0}
+.outside-open .outside-date{flex:0 0 auto;color:var(--quiet);font-size:.77rem}
+@media(max-width:700px){.outside-open button{flex-wrap:wrap;gap:2px 8px;justify-content:flex-start}.outside-open .outside-name{flex-basis:100%}}
+@media print{.outside-open{display:none!important}}
+
 .board-help-mobile{display:none}
 #toast{position:fixed;z-index:20;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;width:max-content;max-width:min(31rem,calc(100vw - 32px));padding:10px 10px 10px 14px;border:1px solid #c6ded9;border-radius:11px;background:#f3faf8;box-shadow:0 4px 18px #142c3729}
 #toast[data-error="true"]{border-color:#e2bdb0;background:#fff3ee}
@@ -334,6 +346,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 </section>
 <p id="overlapHint" class="overlap-hint" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 <div id="boardSummary" class="board-summary" aria-label="月別の予定の重なり" hidden></div>
+<details id="outsideOpen" class="outside-open" open hidden><summary id="outsideLabel">表示期間外の未完了</summary><ul id="outsideList" aria-label="表示期間外の未完了プロジェクト"></ul></details>
 </div>
 <footer><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
 <div id="toast" hidden><p id="status" role="status" aria-live="polite" aria-atomic="true"></p><button id="toastClose" type="button" aria-label="通知を閉じる">×</button></div>
@@ -861,12 +874,29 @@ function wireRowReorder(grip,tr,visible,from,target){
   return saveOrder(clamp(from+(e.key==='ArrowUp'?-1:1),0,visible.length-1));
  });
 }
+function outsideUnfinished(all,first,last){
+ return all.filter(r=>!r.done&&(r.end<first||r.start>last)).sort((a,b)=>a.end-b.end||a.start-b.start);
+}
+function renderOutsideOpen(first,last){
+ const details=$('outsideOpen'),list=$('outsideList'),items=outsideUnfinished(rows,first,last);
+ details.hidden=items.length===0;$('outsideLabel').textContent='表示期間外の未完了（'+items.length+'件）';
+ const nodes=items.map(r=>{
+  const li=el('li'),b=el('button'),name=el('span',r.name),date=el('span',format(r.start,r.end));
+  b.type='button';name.className='outside-name';date.className='outside-date';
+  b.setAttribute('aria-label',r.name+'：'+format(r.start,r.end)+'を編集');
+  b.append(name,date);li.append(b);
+  b.addEventListener('click',()=>edit(r));
+  return li;
+ });
+ list.replaceChildren(...nodes);
+}
 function render(){
  renderCalendar();refreshCategoryOptions();$('year').value=String(year);const target=$('rows');target.replaceChildren();
  const months=monthCount(),first=firstShown(),last=first+months-1;
  const inRange=rows.filter(r=>r.start<=last&&r.end>=first);
  const hiddenDone=$('hideDone').checked;
  const visible=hiddenDone?inRange.filter(r=>!r.done):inRange;
+ renderOutsideOpen(first,last);
  $('empty').hidden=visible.length>0;
  if(account)$('empty').textContent=hiddenDone&&inRange.length>0
   ?'この表示期間の予定はすべて完了しています。'
