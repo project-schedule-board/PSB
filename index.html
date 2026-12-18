@@ -182,7 +182,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
  #timeline.edge-year .bar,#timeline.fit-two .bar{font-size:0}
  #timeline.edge-year .bar.mobile-long,#timeline.fit-two .bar.mobile-long{font-size:.625rem}
  .mobile-date{display:block;color:var(--quiet);font-size:.625rem;font-weight:500;margin-top:2px}
- #board footer .board-exports{display:grid;width:100%;grid-template-columns:1fr 1fr}
+ #board footer .board-exports{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
  #board footer .board-exports button{min-height:44px}
 }
 @media print{.auth-shell,#mobileEditorToggle{display:none!important}}
@@ -444,7 +444,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <details id="undatedOpen" class="outside-open" open hidden><summary id="undatedLabel">時期未定のプロジェクト</summary><p class="outside-drag-tip">ガント表のマスや月の見出しにドラッグすると、その月の予定になります。</p><ul id="undatedList" aria-label="時期未定のプロジェクト"></ul></details>
 <details id="outsideOpen" class="outside-open" open hidden><summary id="outsideLabel">表示期間外の未完了</summary><p class="outside-drag-tip">年・月の見出しにドラッグすると、期間の長さを保ったまま移動できます。</p><ul id="outsideList" aria-label="表示期間外の未完了プロジェクト"></ul></details>
 </div>
-<footer><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
+<footer><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="exportPng" type="button" title="表示中のガント表をPNG画像で保存">画像出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
 <div id="toast" hidden><p id="status" role="status" aria-live="polite" aria-atomic="true"></p><button id="toastClose" type="button" aria-label="通知を閉じる">×</button></div>
 <dialog id="tagManager" class="tag-manager" aria-labelledby="tagManagerTitle">
 <div class="tag-manager-head"><h2 id="tagManagerTitle">カテゴリの管理</h2><button id="closeTagManager" type="button" aria-label="閉じる">×</button></div>
@@ -1560,6 +1560,116 @@ function renderPrintBoard(){
 }
 window.addEventListener?.('beforeprint',renderPrintBoard);
 $('print').addEventListener('click',()=>{if(account){renderPrintBoard();window.print();}});
+function pngBoard(items,first,months,hideDone){
+ const last=first+months-1,shown=outputRows(items,first,last,hideDone);
+ const md=18,left=342,cw=60,gridW=cw*months,W=2*md+left+gridW,head1=27,head2=28;
+ const top=md+head1+head2,gridX=md+left;
+ const canvas=el('canvas'),ctx=canvas.getContext('2d');
+ if(!ctx)throw Error('Canvas not available');
+ const font='system-ui, "Hiragino Sans", "Noto Sans CJK JP", sans-serif';
+ const title='600 15px '+font, small='600 12px '+font;
+ const dates=r=>r.dateStart?(r.dateStart===r.dateEnd?dateLabel(r.dateStart):dateLabel(r.dateStart)+'〜'+dateLabel(r.dateEnd)):'';
+ const wrap=(s,max)=>{
+  let line='',out=[];
+  for(const c of s.replace(/\s+/g,' ').trim()){
+   if(line&&ctx.measureText(line+c).width>max){out.push(line.trimEnd());line=c.trimStart();}
+   else line+=c;
+  }
+  if(line)out.push(line);return out.length?out:[''];
+ };
+ ctx.font=title;
+ const layout=shown.map(r=>{
+  const lines=wrap(r.name,left-56),height=Math.max(53,20*lines.length+(r.category||r.dateStart?33:19));
+  return {r,lines,height};
+ });
+ const H=top+(layout.length?layout.reduce((n,r)=>n+r.height,0):52)+md;
+ const scale=Math.min(2,8192/W,16384/H,Math.sqrt(15800000/(W*H)));
+ canvas.width=Math.floor(W*scale);canvas.height=Math.floor(H*scale);
+ ctx.setTransform(scale,0,0,scale,0,0);
+ const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
+ const line=(x1,y1,x2,y2,color='#d8e4e8')=>{
+  ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=1;ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+ };
+ const text=(s,x,y,color='#203640',f=title,align='left')=>{
+  ctx.fillStyle=color;ctx.font=f;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(s,x,y);
+ };
+ const pill=(x,y,w,h,color)=>{
+  const rr=Math.min(8,w/2,h/2);
+  ctx.beginPath();ctx.moveTo(x+rr,y);ctx.arcTo(x+w,y,x+w,y+h,rr);ctx.arcTo(x+w,y+h,x,y+h,rr);
+  ctx.arcTo(x,y+h,x,y,rr);ctx.arcTo(x,y,x+w,y,rr);ctx.closePath();ctx.fillStyle=color;ctx.fill();
+ };
+ rect(0,0,W,H,'#ffffff');
+ rect(md,md,left+gridW,head1+head2,'#f4f8fa');
+ text('✓',md+21,md+(head1+head2)/2,'#166469',title,'center');
+ text('プロジェクト/ToDo',md+47,md+(head1+head2)/2,'#385663');
+ for(let i=0;i<months;){
+  const y=Math.floor((first+i)/12),len=Math.min(months-i,12-(first+i)%12);
+  text(y+'年',gridX+cw*i+10,md+head1/2,'#1f5962');
+  if(i>0)line(gridX+cw*i,md,gridX+cw*i,md+head1,'#c1d6de');
+  i+=len;
+ }
+ for(let i=0;i<months;i++)text(short(first+i),gridX+cw*(i+.5),md+head1+head2/2,'#385663',small,'center');
+ const bottom=H-md;
+ for(let i=0;i<=months;i++){
+  const x=gridX+cw*i;
+  line(x,(first+i)%12===0?md:md+head1,x,bottom,i===0||(first+i)%12===0?'#c1d6de':'#e2ebef');
+ }
+ line(md+41,md,md+41,bottom);line(gridX,md+head1,gridX+gridW,md+head1);
+ line(md,top,gridX+gridW,top);
+ let y=top;
+ for(const {r,lines,height} of layout){
+  const mid=y+height/2, markX=md+15;
+  ctx.strokeStyle=r.done?'#32847f':'#a9bec5';ctx.lineWidth=1;ctx.strokeRect(markX,mid-6,12,12);
+  if(r.done)text('✓',markX+6,mid,'#176c68',small,'center');
+  const x=md+49;
+  const color=r.done?'#526872':'#203640';
+  const meta=r.category||r.dateStart;
+  const y0=meta?y+15:mid-(lines.length-1)*10;
+  for(const [i,s] of lines.entries())text(s,x,y0+20*i,color);
+  if(meta){
+   let px=x;
+   if(r.category){
+    ctx.font=small;const tag=r.category,tw=Math.min(ctx.measureText(tag).width+16,left-58);
+    const tight=wrap(tag,tw-16),shownTag=tight.length>1?tight[0].slice(0,-1)+'…':tag;
+    const c=rowColors(r);pill(x,y+height-23,tw,17,r.done?'#e7edf1':c[0]);
+    text(shownTag,x+8,y+height-14,r.done?'#526872':c[1],small);
+    px+=tw+10;
+   }
+   if(r.dateStart&&px+100<gridX)text(dates(r),px,y+height-14,'#526872',small);
+  }
+  const g=barGeometry(r,first,months),exact=!!r.dateStart;
+  const bx=gridX+g.left/100*gridW+(exact?0:3);
+  const raw=(g.right-g.left)/100*gridW-(exact?0:6);
+  const bw=Math.min(gridX+gridW-bx,Math.max(3,raw));
+  const c=rowColors(r),fill=r.done?'#e7edf1':c[0];
+  if(bw>0){
+   pill(bx,mid-12,bw,24,fill);
+   const label=exact?dates(r):(g.low===g.high?short(g.low):short(g.low)+'〜'+short(g.high));
+   ctx.font=small;
+   if(ctx.measureText(label).width+12<bw)text(label,bx+bw/2,mid,r.done?'#526872':c[1],small,'center');
+  }
+  y+=height;line(md,y,gridX+gridW,y);
+ }
+ if(!layout.length)text('この期間に表示できる予定はありません。',md+49,top+26,'#526872',small);
+ ctx.strokeStyle='#cbdbe0';ctx.lineWidth=1;ctx.strokeRect(md+.5,md+.5,left+gridW-1,bottom-md-1);
+ return canvas;
+}
+$('exportPng').addEventListener('click',async()=>{
+ if(!account||$('exportPng').disabled)return;
+ const button=$('exportPng'),first=firstShown(),months=monthCount(),hide=hideCompleted(),snapshot=rows;
+ button.disabled=true;
+ try{
+  if(document.fonts)await document.fonts.ready;
+  const canvas=pngBoard(snapshot,first,months,hide);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!blob)throw Error('PNG unavailable');
+  const url=URL.createObjectURL(blob), a=el('a');
+  a.href=url;a.download='Project Schedule Board '+monthInput(first).replace('/','-')+'.png';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  report('表示中のガント表をPNGに出力しました。');
+ }catch{report('画像を出力できませんでした。表示期間を短くして、もう一度お試しください。',true);}
+ finally{button.disabled=false;}
+});
 function workbookFor(items, first=firstShown(), months=monthCount(), hideDone=hideCompleted()){
  const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
  const relationships='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
