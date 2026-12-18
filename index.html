@@ -355,7 +355,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-let rows=[], year=2027, span=1, editId=null, endTouched=false, dayTouched=false, busy=false;
+let rows=[], year=2027, span=1, editId=null, keepEditView=false, endTouched=false, dayTouched=false, busy=false;
 let rev=0, account='', legacy=null, getDedicatedToken=null, loadSeq=0, displayName='';
 const hideDoneKey='psb.hideDone.v1';
 try{$('hideDone').checked=localStorage.getItem(hideDoneKey)==='1';}catch{}
@@ -651,7 +651,7 @@ function mode(on){
  for(const id of ['dateStart','dateEnd']){$(id).disabled=!on;$(id).required=on;}
 }
 function reset(focus=false){
- editId=null;endTouched=false;dayTouched=false;mode(false);
+ editId=null;keepEditView=false;endTouched=false;dayTouched=false;mode(false);
  $('dateStart').value=$('dateEnd').value='';
  $('form').classList.remove('editing');$('save').textContent='追加';
  $('name').value='';$('categoryPicker').value='';$('category').value='';categoryFields();setColor();$('cancel').hidden=true;$('delete').hidden=true;
@@ -659,9 +659,9 @@ function reset(focus=false){
  updateOverlapHint();
  if(focus)$('name').focus();
 }
-function edit(r){
+function edit(r,{keepView=false}={}){
  if(busy||!account)return;
- editId=r.id;endTouched=true;dayTouched=true;$('form').classList.add('editing');
+ keepEditView=keepView;editId=r.id;endTouched=true;dayTouched=true;$('form').classList.add('editing');
  $('name').value=r.name;$('categoryPicker').value=r.category?'existing:'+r.category:'';$('category').value='';categoryFields();setColor(r.category?pickCategoryColor(r.category):r.color);monthOptions(r.start,r.end);
  $('dateStart').value=r.dateStart||dateOf(r.start,1);$('dateEnd').value=r.dateEnd||dateOf(r.end,days(r.end));
  mode(!!r.dateStart);
@@ -885,7 +885,7 @@ function renderOutsideOpen(first,last){
   b.type='button';name.className='outside-name';date.className='outside-date';
   b.setAttribute('aria-label',r.name+'：'+format(r.start,r.end)+'を編集');
   b.append(name,date);li.append(b);
-  b.addEventListener('click',()=>edit(r));
+  b.addEventListener('click',()=>edit(r,{keepView:true}));
   return li;
  });
  list.replaceChildren(...nodes);
@@ -1119,7 +1119,7 @@ $('form').addEventListener('submit',async e=>{
  const next={name,start,end,...(Object.hasOwn(namedPalette,color)?{color}:{}),...(category?{category,categoryColor}:{}),id:editId||crypto.randomUUID(),...(exact?{dateStart:a,dateEnd:b}:{}),...(previous?.done?{done:true}:{})};
  const updated=rows.map(r=>r.id===editId?next:category&&r.category===category?{...r,categoryColor}:r);
  if(!await write(changed?updated:[...updated,next]))return;
- if(start>firstShown()+monthCount()-1||end<firstShown())year=Math.min(Math.floor(start/12),2101-span);
+ if(!keepEditView&&(start>firstShown()+monthCount()-1||end<firstShown()))year=Math.min(Math.floor(start/12),2101-span);
  render();const onPhone=isMobileBoard();reset(!onPhone);if(onPhone){mobileEditor(false);$('mobileEditorToggle').focus();}report(name+(changed?'を更新しました。':'を追加しました。'));
 });
 $('delete').addEventListener('click',async()=>{
