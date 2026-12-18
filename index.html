@@ -223,6 +223,25 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 
 .category-field{min-width:0;display:grid;gap:5px}
 .category-field>label{display:block;white-space:nowrap}
+
+.tag-control{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0;min-height:42px}
+.tag-picker{position:relative}.tag-picker summary{list-style:none;cursor:pointer;color:#155b61;border:1px dashed #a5c7c8;border-radius:6px;padding:6px 9px;font-size:.87rem;white-space:nowrap}
+.tag-picker summary::-webkit-details-marker{display:none}
+.tag-pop{position:absolute;z-index:12;inset-inline-start:0;top:calc(100% + 7px);width:min(270px,calc(100vw - 40px));background:white;border:1px solid var(--line);border-radius:9px;padding:10px;box-shadow:0 4px 18px #142c3726;display:grid;gap:8px}
+.tag-choices{display:flex;flex-wrap:wrap;gap:5px;max-height:132px;overflow:auto}
+.tag-pill{display:inline-flex;align-items:center;gap:3px;max-width:100%;background:var(--tag-bg,#e6f3f2);color:var(--tag-fg,#155b61);font-size:.82rem;border-radius:6px;border:0;padding:4px 7px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.tag-pill[aria-pressed=true]{outline:1px solid currentColor;outline-offset:-1px}
+.selected-tag{min-width:0}.selected-tag button{min-height:24px;min-width:24px;padding:0;border:0;background:transparent;color:inherit;font-weight:bold}
+.tag-new{display:flex;gap:6px}.tag-new input{flex:1;min-width:0;padding:5px 7px}.tag-new button{flex:none;padding:4px 7px}
+.tag-manage-link{justify-self:start;color:#155b61;border:0;padding:4px 3px;background:transparent;text-decoration:underline;text-underline-offset:3px;font-size:.82rem}
+.tag-manager{width:min(390px,calc(100% - 30px));border:1px solid var(--line);border-radius:12px;padding:18px;color:var(--ink);box-shadow:0 12px 40px #102c3740}
+.tag-manager::backdrop{background:#102c3755}.tag-manager-head,.tag-manager-actions{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.tag-manager-head h2{margin:0 0 8px;font-size:1.15rem}.tag-manager-head button{min-height:30px;padding:2px 8px}
+.tag-manager label{display:block;margin-top:9px}.tag-manager select,.tag-manager input{width:100%;box-sizing:border-box}
+.tag-help{font-size:.85rem;color:var(--quiet);margin:5px 0}.tag-manager-actions{margin-top:12px}
+.tag-delete{color:#882f31;border-color:#dba9ab}
+@media(max-width:700px){.tag-pop{position:relative;top:auto;inset-inline-start:auto;width:100%;max-width:none;margin-top:6px}.tag-picker[open]{width:100%}.tag-picker summary{min-height:36px}}
+
 #categoryPicker,#category{max-width:100%;width:100%;min-width:0}
 #category{margin-top:2px}
 #form,#form.editing{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -330,7 +349,14 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <div id="plannerBody">
 <form id="form" hidden>
 <label class="name">プロジェクト/ToDo<input id="name" required maxlength="100" placeholder="例：レビューの結果をまとめる"></label>
-<div class="category-field"><label for="categoryPicker">カテゴリ（任意）</label><select id="categoryPicker"><option value="">カテゴリなし</option><option value="new">＋ 新しいカテゴリ</option></select><input id="category" type="text" maxlength="24" autocomplete="off" aria-label="新しいカテゴリ名" placeholder="例：論文" hidden disabled></div>
+<div class="category-field"><label id="tagFieldLabel">タグ（任意）</label><select id="categoryPicker" hidden aria-hidden="true" tabindex="-1"><option value="">タグなし</option><option value="new">新しいタグ</option></select><input id="category" type="hidden">
+<div class="tag-control" role="group" aria-labelledby="tagFieldLabel">
+<span id="activeTag" class="tag-pill selected-tag" hidden><span id="activeTagName"></span><button id="clearTag" type="button" aria-label="この予定からタグを外す">×</button></span>
+<details id="tagPickerUI" class="tag-picker"><summary id="tagToggle">＋ タグ</summary><div class="tag-pop">
+<div id="tagChoices" class="tag-choices" aria-label="既存のタグ"></div>
+<div class="tag-new"><input id="tagDraft" type="text" maxlength="24" autocomplete="off" aria-label="新しいタグ名" placeholder="新しいタグ名"><button id="attachTag" type="button">付ける</button></div>
+<button id="openTagManager" type="button" class="tag-manage-link">タグを管理</button>
+</div></details></div></div>
 <label class="mode"><input id="precise" type="checkbox">日付まで指定</label>
 <label id="startMonth">開始月<input class="month-input" id="start" type="text" placeholder="例：2027/4" required maxlength="20" autocomplete="off"></label>
 <label id="endMonth">終了月<input class="month-input" id="end" type="text" placeholder="例：2027/9" required maxlength="20" autocomplete="off"></label>
@@ -359,6 +385,15 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 </div>
 <footer><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="全件の予定一覧と、表示中のガントチャートをExcelで保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
 <div id="toast" hidden><p id="status" role="status" aria-live="polite" aria-atomic="true"></p><button id="toastClose" type="button" aria-label="通知を閉じる">×</button></div>
+<dialog id="tagManager" class="tag-manager" aria-labelledby="tagManagerTitle">
+<div class="tag-manager-head"><h2 id="tagManagerTitle">タグの管理</h2><button id="closeTagManager" type="button" aria-label="閉じる">×</button></div>
+<label for="tagManageSelect">変更するタグ</label><select id="tagManageSelect"></select>
+<p id="tagManageCount" class="tag-help"></p>
+<label for="tagRename">新しい名前</label><input id="tagRename" type="text" maxlength="24" autocomplete="off">
+<p id="tagManageStatus" class="tag-help" role="status"></p>
+<div id="tagManageActions" class="tag-manager-actions"><button id="tagDeleteAsk" type="button">タグを削除…</button><button id="tagSaveName" type="button" class="primary">名前を変更</button></div>
+<div id="tagDeleteConfirm" hidden><p id="tagDeleteQuestion"></p><div class="tag-manager-actions"><button id="tagDeleteCancel" type="button">キャンセル</button><button id="tagDeleteApply" type="button" class="tag-delete">タグだけ削除</button></div></div>
+</dialog>
 <div id="printBoard"></div>
 </main>
 <script>
@@ -392,7 +427,7 @@ $('mobileEditorToggle').addEventListener('click',()=>{
  if(open)$('name').focus();
 });
 function showBoard(show){
- if(!show)resetOutsideDrag();
+ if(!show){resetOutsideDrag();if($('tagManager').open)$('tagManager').close();}
  $('board').hidden=!show;$('authScreen').hidden=show;
  if(!show){report('');$('boardHelp').open=false;}
 }
@@ -430,28 +465,125 @@ function refreshCategoryOptions(){
  addOption(picker,'new','＋ 新しいカテゴリ');
  picker.value=before==='new'||categories.includes(before.slice(9))?before:'';
 }
+function tagColors(n,category){
+ const c=namedPalette[pickCategoryColor(category)]??namedPalette[baseCategoryColor(category)];
+ n.style.setProperty('--tag-bg',c[0]);n.style.setProperty('--tag-fg',c[1]);
+}
+function chooseTag(raw){
+ const value=categoryOf(raw),exists=rows.some(r=>r.category===value);
+ $('categoryPicker').value=value?(exists?'existing:'+value:'new'):'';
+ $('category').value=value&&!exists?value:'';
+ updateTagPalette();
+}
+function drawTagChoices(){
+ const current=selectedCategory(),list=$('tagChoices');
+ const buttons=[...new Set(rows.map(r=>r.category).filter(Boolean))].map(value=>{
+  const b=el('button',value);b.type='button';b.className='tag-pill';tagColors(b,value);
+  b.setAttribute('aria-pressed',String(value===current));
+  b.addEventListener('click',()=>{chooseTag(value);closeTagPicker(true);});
+  return b;
+ });
+ list.replaceChildren(...buttons);list.hidden=buttons.length===0;
+}
 function categoryFields(){
  const category=selectedCategory();
- const isNew=$('categoryPicker').value==='new';$('category').hidden=!isNew;$('category').disabled=!isNew;$('category').required=isNew;
- $('colorLegend').textContent=category?'カテゴリの色':'バーの色';
+ $('activeTag').hidden=!category;$('activeTagName').textContent=category;
+ $('activeTag').title=category;
+ if(category)tagColors($('activeTag'),category);
+ $('tagToggle').textContent=category?'変更':'＋ タグ';
+ $('colorLegend').textContent=category?'タグの色':'バーの色';
  $('barColors').hidden=!(category||editId);
+ if($('tagPickerUI').open)drawTagChoices();
 }
-function selectCategoryPalette(){
+function updateTagPalette(){
  const category=selectedCategory();
  categoryFields();
  setColor(category?pickCategoryColor(category):rows.find(r=>r.id===editId)?.color);
  updateOverlapHint();
 }
-$('categoryPicker').addEventListener('change',()=>{
- selectCategoryPalette();
- if($('categoryPicker').value==='new')$('category').focus();
+function closeTagPicker(focus=false){
+ $('tagPickerUI').open=false;$('tagDraft').value='';
+ if(focus)$('tagToggle').focus();
+}
+$('tagPickerUI').addEventListener('toggle',()=>{
+ if($('tagPickerUI').open){drawTagChoices();$('tagDraft').focus();}
 });
-$('category').addEventListener('input',selectCategoryPalette);
-$('category').addEventListener('change',()=>{const v=categoryOf($('category').value);if(v!==$('category').value){$('category').value=v;selectCategoryPalette();}});
+document.addEventListener('click',e=>{
+ if($('tagPickerUI').open&&!$('tagPickerUI').contains(e.target))closeTagPicker();
+});
+$('tagPickerUI').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeTagPicker(true);}});
+$('clearTag').addEventListener('click',()=>{chooseTag('');closeTagPicker(true);});
+function attachDraftTag(){
+ const text=categoryOf($('tagDraft').value);
+ if(!text){$('tagDraft').focus();return;}
+ chooseTag(text);closeTagPicker(true);
+}
+$('attachTag').addEventListener('click',attachDraftTag);
+$('tagDraft').addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&!e.isComposing){e.preventDefault();attachDraftTag();}
+});
+function tagNames(){return [...new Set(rows.map(r=>r.category).filter(Boolean))];}
+function manageMode(removing=false){
+ $('tagDeleteConfirm').hidden=!removing;$('tagManageActions').hidden=removing;
+ const name=$('tagManageSelect').value,group=rows.filter(r=>r.category===name);
+ $('tagManageCount').textContent=name?group.length+'件の予定で使用中':'管理するタグはまだありません。タグを付けて予定を保存すると、ここに表示されます。';
+ $('tagDeleteQuestion').textContent='「'+name+'」を'+group.length+'件の予定から外します。予定とバーの色は残ります。';
+ $('tagRename').disabled=!name;$('tagSaveName').disabled=!name;$('tagDeleteAsk').disabled=!name;
+}
+function refreshTagManager(preferred=''){
+ const select=$('tagManageSelect'),names=tagNames();select.replaceChildren();
+ if(!names.length)addOption(select,'','タグなし');
+ for(const name of names)addOption(select,name,name);
+ if(names.includes(preferred))select.value=preferred;
+ select.disabled=!names.length;$('tagRename').value=select.value;
+ manageMode();
+}
+$('openTagManager').addEventListener('click',()=>{
+ if(!account||busy)return;
+ const victim=selectedCategory();closeTagPicker(false);refreshTagManager(victim);
+ $('tagManageStatus').textContent='';$('tagManager').showModal();
+});
+$('closeTagManager').addEventListener('click',()=>{if(!busy)$('tagManager').close();});
+$('tagManager').addEventListener('close',()=>$('tagToggle').focus());
+$('tagManager').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+$('tagManageSelect').addEventListener('change',()=>{
+ $('tagRename').value=$('tagManageSelect').value;$('tagManageStatus').textContent='';manageMode();
+});
+$('tagDeleteAsk').addEventListener('click',()=>{manageMode(true);$('tagDeleteCancel').focus();});
+$('tagDeleteCancel').addEventListener('click',()=>{manageMode();$('tagDeleteAsk').focus();});
+function renamedTagRows(all,from,to){
+ return all.map(r=>{
+  if(r.category!==from)return r;
+  const color=Object.hasOwn(namedPalette,r.categoryColor)?r.categoryColor:baseCategoryColor(from);
+  if(to)return {...r,category:to,categoryColor:color};
+  const {category,categoryColor,...keep}=r;
+  return {...keep,color};
+ });
+}
+async function saveTagChange(removing=false){
+ if(!account||busy)return;
+ const from=$('tagManageSelect').value,to=removing?'':categoryOf($('tagRename').value),status=$('tagManageStatus');
+ if(!from||!rows.some(r=>r.category===from))return;
+ if(!removing&&(!to||to===from||tagNames().includes(to))){
+  status.textContent=!to?'新しい名前を入力してください。':to===from?'変更する名前を入力してください。':'同じ名前のタグがすでにあります。';
+  $('tagRename').focus();return;
+ }
+ const chosen=selectedCategory();
+ if(!await write(renamedTagRows(rows,from,to))){status.textContent='変更を保存できませんでした。画面を更新してからお試しください。';return;}
+ render();
+ if(chosen===from)chooseTag(to);
+ else categoryFields();
+ refreshTagManager(to);status.textContent=removing?'タグを削除しました。予定はそのままです。':'「'+to+'」に変更しました。';
+ if(tagNames().length)$('tagManageSelect').focus();else $('closeTagManager').focus();
+}
+$('tagSaveName').addEventListener('click',()=>saveTagChange());
+$('tagDeleteApply').addEventListener('click',()=>saveTagChange(true));
+$('tagRename').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();saveTagChange();}});
 
 let chosenColor='';
 function setColor(color=''){
  chosenColor=Object.hasOwn(namedPalette,color)?color:'';
+ if(selectedCategory()&&chosenColor){const c=namedPalette[chosenColor];$('activeTag').style.setProperty('--tag-bg',c[0]);$('activeTag').style.setProperty('--tag-fg',c[1]);}
  $('swatchAuto').setAttribute('aria-pressed',String(!chosenColor));
  for(const key of Object.keys(namedPalette))$('swatch-'+key).setAttribute('aria-pressed',String(key===chosenColor));
 }
@@ -670,7 +802,7 @@ function reset(focus=false){
  editId=null;keepEditView=false;endTouched=false;dayTouched=false;mode(false);
  $('dateStart').value=$('dateEnd').value='';
  $('form').classList.remove('editing');$('save').textContent='追加';
- $('name').value='';$('categoryPicker').value='';$('category').value='';categoryFields();setColor();$('cancel').hidden=true;$('delete').hidden=true;
+ closeTagPicker();$('name').value='';$('categoryPicker').value='';$('category').value='';categoryFields();setColor();$('cancel').hidden=true;$('delete').hidden=true;
  monthOptions(year*12,year*12);
  updateOverlapHint();
  if(focus)$('name').focus();
@@ -678,7 +810,7 @@ function reset(focus=false){
 function edit(r,{keepView=false}={}){
  if(busy||!account)return;
  keepEditView=keepView;editId=r.id;endTouched=true;dayTouched=true;$('form').classList.add('editing');
- $('name').value=r.name;$('categoryPicker').value=r.category?'existing:'+r.category:'';$('category').value='';categoryFields();setColor(r.category?pickCategoryColor(r.category):r.color);monthOptions(r.start,r.end);
+ closeTagPicker();$('name').value=r.name;$('categoryPicker').value=r.category?'existing:'+r.category:'';$('category').value='';categoryFields();setColor(r.category?pickCategoryColor(r.category):r.color);monthOptions(r.start,r.end);
  $('dateStart').value=r.dateStart||dateOf(r.start,1);$('dateEnd').value=r.dateEnd||dateOf(r.end,days(r.end));
  mode(!!r.dateStart);
  $('save').textContent='変更を保存';$('cancel').hidden=false;$('delete').hidden=false;
