@@ -469,7 +469,12 @@ $('showOutside').addEventListener('change',()=>{
 });
 const hideCompleted=()=>!$('showCompleted').checked;
 $('showCompleted').checked=false;
-$('showCompleted').addEventListener('change',render);
+$('showCompleted').addEventListener('change',()=>{
+ render();
+ if(hideCompleted()||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const items=[...document.querySelectorAll('#rows tr.isDone,#mobileAgenda .agenda-card.isDone,#undatedList .undated-item.isDone')].filter(node=>node.getClientRects().length);
+ for(const node of items)node.animate?.([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});
+});
 function isMobileBoard(){return typeof window.matchMedia==='function'&&window.matchMedia('(max-width:700px)').matches;}
 function mobileEditor(open){
  if(open)$('form').classList.add('mobile-editor-open');else $('form').classList.remove('mobile-editor-open');
