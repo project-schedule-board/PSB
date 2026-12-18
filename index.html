@@ -68,13 +68,30 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 .auth-card{width:min(100%,368px)}
 .auth-card h1{text-align:center;font-size:clamp(1.25rem,5vw,1.55rem);letter-spacing:-.035em;margin-bottom:12px}
 /* Keep timeline controls prominent, with a compact secondary sign-out action. */
-.view-options{align-items:end;gap:12px}
-.view-options label{font-size:1rem;gap:6px}
-.view-options select{font-size:1.0625rem;min-height:48px;padding:.5em .65em}
-.view-options .logout{font-size:.8125rem;font-weight:500;min-height:32px;padding:3px 8px;border-radius:6px;align-self:end;margin-bottom:8px}
+.view-options{display:grid;grid-template-columns:max-content max-content max-content;grid-template-rows:auto minmax(48px,auto);align-items:center;gap:5px 12px}
+.view-options label{font-size:1rem;grid-row:1}.view-options label[for="year"],#year{grid-column:1}.view-options label[for="span"],#span{grid-column:2}
+.view-options select{grid-row:2;width:100%;font-size:1.0625rem;min-height:48px;padding:.5em .65em}
+.view-options .logout{font-size:.8125rem;font-weight:500;min-height:32px;padding:3px 8px;border-radius:6px;grid-column:3;grid-row:2;justify-self:start}
+#board .brand-title{display:flex;align-items:center;gap:12px}
 .auth-card .brand-title{display:flex;align-items:center;justify-content:center;gap:10px}
 .brand-icon{width:32px;height:32px;flex:0 0 32px;color:var(--ink)}
 @media(max-width:360px){.view-options{gap:8px}.view-options select{padding-inline:.45em}.auth-card .brand-title{gap:8px}.brand-icon{width:28px;height:28px;flex-basis:28px}}
+/* Lock the 24-month overview to the chart width without changing 1- or 3-year density. */
+#timeline.fit-two{min-width:0}
+#timeline.fit-two col.project{width:clamp(90px,20vw,210px)}
+#timeline.fit-two .track{overflow:hidden}
+#timeline.fit-two thead th:not(.rowTitle):not(.yearBand){padding-inline:0;font-variant-numeric:tabular-nums;font-size:clamp(.55rem,1.3vw,.875rem)}
+.board-exports{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:700px){
+ #timeline.fit-two col.project{width:clamp(78px,24vw,138px)}
+ #timeline.fit-two .itemLabel{padding-left:5px;gap:4px}
+ #timeline.fit-two .itemName{font-size:.75rem;padding:6px 3px 6px 0}
+ #timeline.fit-two .itemCheck{width:.875rem;height:.875rem}
+ #timeline.fit-two .rowTitle{font-size:.69rem;overflow-wrap:anywhere}
+ #timeline.fit-two thead th.rowTitle{padding-left:6px}
+ #timeline.fit-two .bar{font-size:.65rem;padding-inline:2px}
+ #timeline.fit-two thead th:not(.rowTitle):not(.yearBand){font-size:clamp(.5rem,1.7vw,.66rem)}
+}
 .auth-card h2{text-align:center;font-size:1.2rem;font-weight:600;margin:0 0 25px}
 #credentials{display:grid;grid-template-columns:1fr;padding:0;margin:0;border:0;gap:14px}
 #credentials input{font-size:1rem;min-height:46px}
@@ -110,8 +127,8 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 </main>
 <main id="board" hidden>
 <header>
-<div><h1>Project Schedule Board</h1></div>
-<div class="view-options"><label>表示開始年<select id="year"></select></label><label>表示期間<select id="span"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select></label><a id="signout" class="logout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>ログアウト</a><button id="newSignout" class="logout" type="button" hidden>ログアウト</button></div>
+<div><h1 class="brand-title"><svg class="brand-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><rect x="2.5" y="3.5" width="27" height="25" rx="5" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h26m-16 0v18m6-18v18" stroke="currentColor" stroke-width="1.1" opacity=".34"/><path d="M8 15h9m-4 4.5h11m-7 4.5h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Project Schedule Board</span></h1></div>
+<div class="view-options"><label for="year">表示開始年</label><select id="year"></select><label for="span">表示期間</label><select id="span"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select><a id="signout" class="logout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>ログアウト</a><button id="newSignout" class="logout" type="button" hidden>ログアウト</button></div>
 </header>
 <div class="account" id="account"><p id="session">ログイン状態を確認中…</p></div>
 
@@ -137,7 +154,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 </table>
 <p id="empty" hidden>この年の予定はまだありません。</p>
 </section>
-<footer><div><p>行の名前かバーを押すと編集できます。予定はログインしたアカウントに保存されます。</p><p id="status" role="status" aria-live="polite"></p></div><button id="delete" type="button" hidden>編集中の行を削除</button><button id="print" type="button">印刷・PDF</button></footer>
+<footer><div><p>行の名前かバーを押すと編集できます。予定はログインしたアカウントに保存されます。</p><p id="status" role="status" aria-live="polite"></p></div><button id="delete" type="button" hidden>編集中の行を削除</button><div class="board-exports"><button id="excel" type="button" title="すべての予定をExcel形式で保存">Excel出力</button><button id="print" type="button">印刷・PDF</button></div></footer>
 </main>
 <script>
 'use strict';
@@ -196,6 +213,8 @@ function addOption(parent,value,text){const o=el('option',text);o.value=String(v
 for(let y=2000;y<=2100;y++)addOption($('year'),y,y+'年');
 function renderCalendar(){
  const months=span*12,t=$('timeline');
+ if(span===2)t.classList.add('fit-two');else t.classList.remove('fit-two');
+ t.setAttribute('aria-label',span===2?'2年分・24か月のガント表':'月別のガント表');
  t.style.setProperty('--step',(100/months)+'%');
  t.style.setProperty('--chart-width',(245+months*48)+'px');
  t.style.setProperty('--mobile-width',(155+months*48)+'px');
@@ -204,7 +223,7 @@ function renderCalendar(){
  const group=el('tr'),head=el('tr'),label=el('th','プロジェクト/ToDo');
  label.scope='col';label.className='rowTitle';label.rowSpan=2;group.append(label);
  for(let y=year;y<year+span;y++){const th=el('th',y+'年');th.colSpan=12;th.className='yearBand';group.append(th);}
- for(let i=0;i<months;i++){const th=el('th',(i%12+1)+'月');th.scope='col';th.setAttribute('aria-label',(year+Math.floor(i/12))+'年'+(i%12+1)+'月');head.append(th);}
+ for(let i=0;i<months;i++){const th=el('th',span===2?String(i%12+1):(i%12+1)+'月');th.scope='col';th.setAttribute('aria-label',(year+Math.floor(i/12))+'年'+(i%12+1)+'月');head.append(th);}
  $('calendarHead').replaceChildren(group,head);
  $('span').value=String(span);
  for(const o of $('year').options??[])o.disabled=Number(o.value)>2101-span;
@@ -299,6 +318,64 @@ $('dateStart').addEventListener('change',()=>{if($('dateStart').value&&(!dayTouc
 $('dateEnd').addEventListener('change',()=>{dayTouched=true;});
 $('cancel').addEventListener('click',()=>{if(!busy){reset(true);report('編集を取り消しました。');}});
 $('print').addEventListener('click',()=>window.print());
+function workbookFor(items){
+ const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const relationships='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const packageRels='http://schemas.openxmlformats.org/package/2006/relationships';
+ const decl='<?xml version="1.0" encoding="UTF-8"?>';
+ const entities={'&':'&amp;','<':'&lt;','>':'&gt;'};
+ function escaped(value){
+  return Array.from(String(value),c=>{
+   const p=c.codePointAt(0);
+   return ((p<32&&p!==9&&p!==10&&p!==13)||(p>=0xd800&&p<=0xdfff)||p===0xfffe||p===0xffff)?'':c;
+  }).join('').replace(/_x[0-9a-f]{4}_/gi,s=>'_x005F_'+s.slice(1)).replace(/[&<>]/g,c=>entities[c]).replace(/\r/g,'&#13;');
+ }
+ const month=m=>Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0');
+ const table=[['プロジェクト/ToDo','開始','終了','指定単位','状態'],...items.map(r=>[
+  r.name,r.dateStart||month(r.start),r.dateEnd||month(r.end),r.dateStart?'日':'月',r.done?'完了':'未完了'
+ ])];
+ const sheetRows=table.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((value,j)=>
+  '<c r="'+String.fromCharCode(65+j)+(i+1)+'" t="inlineStr"'+(i===0?' s="1"':'')+'><is><t xml:space="preserve">'+escaped(value)+'</t></is></c>'
+ ).join('')+'</row>').join('');
+ const files={
+  '[Content_Types].xml': '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+  '_rels/.rels':'<Relationships xmlns="'+packageRels+'"><Relationship Id="rId1" Type="'+relationships+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+  'xl/workbook.xml':'<workbook xmlns="'+ns+'" xmlns:r="'+relationships+'"><sheets><sheet name="予定一覧" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="'+packageRels+'"><Relationship Id="rId1" Type="'+relationships+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+relationships+'/styles" Target="styles.xml"/></Relationships>',
+  'xl/styles.xml':'<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF155B61"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+  'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><dimension ref="A1:E'+table.length+'"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><cols><col min="1" max="1" width="42" customWidth="1"/><col min="2" max="5" width="15" customWidth="1"/></cols><sheetData>'+sheetRows+'</sheetData><autoFilter ref="A1:E'+table.length+'"/></worksheet>'
+ };
+ const utf8=new TextEncoder(),entries=[],body=[],directory=[];
+ let offset=0,dirSize=0;
+ function header(size,fields){
+  const bytes=new Uint8Array(size), view=new DataView(bytes.buffer);
+  for(const [at,value,bits] of fields){if(bits===32)view.setUint32(at,value,true);else view.setUint16(at,value,true);}
+  return bytes;
+ }
+ for(const [key,xml] of Object.entries(files)){
+  const name=utf8.encode(key),content=utf8.encode(decl+xml);
+  let crc=0xffffffff;
+  for(const byte of content){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+  crc=(crc^0xffffffff)>>>0;
+  const h=header(30,[[0,0x04034b50,32],[4,20],[6,0x800],[12,33],[14,crc,32],[18,content.length,32],[22,content.length,32],[26,name.length]]);
+  body.push(h,name,content);entries.push({name,n:content.length,crc,offset});offset+=h.length+name.length+content.length;
+ }
+ for(const {name,n,crc,offset:start} of entries){
+  const h=header(46,[[0,0x02014b50,32],[4,20],[6,20],[8,0x800],[14,33],[16,crc,32],[20,n,32],[24,n,32],[28,name.length],[42,start,32]]);
+  directory.push(h,name);dirSize+=h.length+name.length;
+ }
+ return new Blob([...body,...directory,header(22,[[0,0x06054b50,32],[8,entries.length],[10,entries.length],[12,dirSize,32],[16,offset,32]])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+$('excel').addEventListener('click',()=>{
+ if(!account)return;
+ try{
+  const url=URL.createObjectURL(workbookFor(rows));
+  const a=el('a');a.href=url;a.download='Project Schedule Board.xlsx';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  report('全'+rows.length+'件の予定をExcelファイルに出力しました。');
+ }catch{report('Excelファイルを作成できませんでした。');}
+});
+
 $('form').addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;
  const name=$('name').value.trim(),exact=$('precise').checked;
