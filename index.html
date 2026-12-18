@@ -222,6 +222,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 .board-summary{order:3;display:flex;gap:7px;flex-wrap:wrap;font-size:.875rem}
 .board-summary span{padding:5px 9px;border-radius:8px;background:#edf5f4;color:#24544e}
 .board-summary span[data-peak="true"]{background:#fff3d4;color:#6e4615}
+.board-summary .board-summary-suggestion{max-width:100%;line-height:1.45;background:#edf5f4;color:#24544e}
 @media(max-width:700px){.rowTitle .reorder-grip{width:19px;min-height:40px}.board-summary{font-size:.8125rem}}
 @media print{.board-summary,.reorder-grip{display:none!important}}
 
@@ -721,7 +722,7 @@ function overlapPeak(items,excludeId,start,end){
  }
  return {month,others:peak};
 }
-function monthLoadSummary(items,first,months){
+function monthLoadSummary(items,first,months,notBefore){
  const counts=Array(months).fill(0),byCategory=new Map();
  for(const row of items){
   if(row.undated||row.done||row.end<first||row.start>=first+months)continue;
@@ -731,33 +732,50 @@ function monthLoadSummary(items,first,months){
    counts[m-first]++;if(group)group[m-first]++;
   }
  }
- let categoryPeak=null;
- for(const [category,group] of byCategory)for(let i=0;i<group.length;i++){
-  const count=group[i],month=first+i;
-  if(count>=3&&(!categoryPeak||count>categoryPeak.count||(count===categoryPeak.count&&month<categoryPeak.month)))
-   categoryPeak={category,month,count,peak:true};
- }
  const max=Math.max(...counts),min=Math.min(...counts);
- if(!max)return [];
- const peak=counts.indexOf(max);
- const nextLow=counts.findIndex((n,i)=>i>peak&&n===min);
- const low=nextLow<0?counts.indexOf(min):nextLow;
- const out=[];
- if(categoryPeak)out.push(categoryPeak);
- else if(max>=3)out.push({month:first+peak,count:max,peak:true});
- if(min<max)out.push({month:first+low,count:min,peak:false});
- return out;
+ if(!max)return {chips:[],move:null};
+ const ranked=counts.map((count,i)=>({month:first+i,count})).filter(r=>r.count>=3)
+  .sort((a,b)=>b.count-a.count||a.month-b.month).slice(0,3);
+ const chips=ranked.map(r=>{
+  let category='',categoryCount=0;
+  for(const [name,group] of byCategory){
+   const count=group[r.month-first];
+   if(count>=3&&(count>categoryCount||(count===categoryCount&&name.localeCompare(category,'ja')<0))){
+    category=name;categoryCount=count;
+   }
+  }
+  return {...r,category,categoryCount,peak:true};
+ }).sort((a,b)=>a.month-b.month);
+ let move=null;
+ for(const peak of ranked){
+  if(peak.month<notBefore)continue;
+  const candidates=counts.map((count,i)=>({count,month:first+i}))
+   .filter(r=>r.month>=notBefore&&Math.abs(r.month-peak.month)<=2&&r.count<=peak.count-2&&r.count<3)
+   .sort((a,b)=>Math.abs(a.month-peak.month)-Math.abs(b.month-peak.month)||a.count-b.count||a.month-b.month);
+  if(candidates.length){move={from:peak.month,...candidates[0]};break;}
+ }
+ if(!move&&min<max){
+  const peak=counts.indexOf(max);
+  const nextLow=counts.findIndex((n,i)=>i>peak&&n===min);
+  chips.push({month:first+(nextLow<0?counts.indexOf(min):nextLow),count:min,peak:false});
+ }
+ return {chips,move};
 }
 function renderSummary(suppress=false){
  const box=$('boardSummary');
- const data=account&&!suppress?monthLoadSummary(rows,viewStart(),span*12):[];
- const labels=data.map(({month,count,peak,category})=>(span===1?short(month):pretty(month))+'：'+(peak?(category||'予定')+'が集中（'+count+'件）':'予定少なめ（'+count+'件）'));
- const key=labels.join('|');
- if(box.getAttribute?.('data-summary')!==key){
-  box.replaceChildren(...labels.map((label,i)=>{const n=el('span',label);n.setAttribute('data-peak',String(data[i].peak));return n;}));
+ const {chips,move}=account&&!suppress?monthLoadSummary(rows,firstShown(),monthCount(),todayMonth()):{chips:[],move:null};
+ const labelMonth=m=>span===1&&m!==firstShown()&&m!==firstShown()+12?short(m):pretty(m);
+ const labels=chips.map(({month,count,peak,category,categoryCount})=>labelMonth(month)+'：'+
+  (peak?'予定が集中（'+count+'件'+(category?'、うち'+category+categoryCount+'件':'')+'）':'予定少なめ（'+count+'件）'));
+ const suggestion=move?labelMonth(move.from)+'の予定で時期を動かせるものがあれば、'+labelMonth(move.month)+'（'+move.count+'件）に分けるのも手です。':'';
+ const key=JSON.stringify([labels,suggestion]);
+ if(box.getAttribute('data-summary')!==key){
+  const nodes=labels.map((label,i)=>{const n=el('span',label);n.setAttribute('data-peak',String(chips[i].peak));return n;});
+  if(suggestion){const n=el('span',suggestion);n.className='board-summary-suggestion';nodes.push(n);}
+  box.replaceChildren(...nodes);
   box.setAttribute('data-summary',key);
  }
- box.hidden=!labels.length;
+ box.hidden=!labels.length&&!suggestion;
 }
 function updateOverlapHint(){
  const hint=$('overlapHint');
