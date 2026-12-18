@@ -258,6 +258,16 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 @media(max-width:700px){.board-help{margin-inline-start:auto}.board-help summary{padding:11px 4px}.board-help-desktop{display:none}.board-help-mobile{display:list-item}#toastClose{width:36px;height:36px}}
 @media(max-width:380px){#plannerBody .chart-controls{gap:5px}.chart-controls .hide-completed{gap:4px;font-size:.77rem}.chart-controls #mobileEditorToggle{padding-inline:6px;font-size:.8rem}.board-help summary{padding-inline:1px;font-size:.78rem}}
 @media print{#toast,.board-help{display:none!important}}
+
+.project-name-inline{display:flex;align-items:center;gap:6px;max-width:100%}
+.project-name-inline .project-name-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-tag{display:block;flex:0 1 auto;max-width:45%;min-width:0;padding:2px 7px;border-radius:999px;background:var(--tag-bg);color:var(--tag-fg);font:inherit;font-weight:500;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.isDone .project-tag{background:#f8fafb;background:color-mix(in srgb,var(--tag-bg) 14%,white);color:#526872}
+@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+ .project-name-inline{display:block}
+ .project-name-inline .project-name-label{white-space:normal;overflow-wrap:anywhere}
+ .project-tag{display:none}
+}
 </style>
 <main id="authScreen" class="auth-shell">
 <div class="auth-card">
@@ -861,12 +871,24 @@ function render(){
   ?'この表示期間の予定はすべて完了しています。'
   :'この表示期間に予定はありません。';
  for(const [from,r] of visible.entries()){
-  const tr=el('tr'),label=el('th'),button=el('button',r.name),cell=el('div'),check=el('input');
+  const tr=el('tr'),label=el('th'),button=el('button'),cell=el('div'),check=el('input');
   const crosses=Math.floor(r.start/12)!==Math.floor(r.end/12);
   const mobileMonth=m=>crosses?String(Math.floor(m/12)).slice(-2)+'/'+(m%12+1):short(m);
   const mobileStart=r.dateStart?(crosses?r.dateStart.slice(2).replaceAll('-','/'):dateLabel(r.dateStart)):mobileMonth(r.start);
   const mobileEnd=r.dateEnd?(crosses?r.dateEnd.slice(2).replaceAll('-','/'):dateLabel(r.dateEnd)):mobileMonth(r.end);
   const hint=el('span',mobileStart===mobileEnd?mobileStart:mobileStart+'〜'+mobileEnd);
+  const c=rowColors(r);
+  const labelLine=el('span'),projectName=el('span',r.name);
+  projectName.className='project-name-label';
+  if(r.category){
+   labelLine.className='project-name-inline';
+   const tag=el('span',r.category);tag.className='project-tag';tag.setAttribute('aria-hidden','true');
+   tag.style.setProperty('--tag-bg',c[0]);tag.style.setProperty('--tag-fg',c[1]);
+   labelLine.append(projectName,tag);
+  }else labelLine.append(projectName);
+  button.append(labelLine);
+  button.setAttribute('aria-label',r.name);
+  if(r.category)button.setAttribute('aria-description','カテゴリ：'+r.category);
   hint.className='mobile-date';hint.setAttribute('aria-hidden','true');
   button.append(hint);
   tr.className=r.done?'isDone':'';
@@ -890,17 +912,16 @@ function render(){
   label.scope='row';label.className='rowTitle';button.type='button';button.className='itemName';cell.append(check);
   if(visible.length>1){
    button.classList.add('can-reorder');
-   button.title=(r.category?'カテゴリ：'+r.category+'。':'')+'クリックで編集・上下にドラッグで並べ替え';
-   button.setAttribute('aria-description','上下矢印キーでも並べ替えできます');
+   button.title=r.name+(r.category?'［'+r.category+'］':'')+'：クリックで編集・上下にドラッグで並べ替え';
+   button.setAttribute('aria-description',(r.category?'カテゴリ：'+r.category+'。':'')+'上下矢印キーでも並べ替えできます');
    wireRowReorder(button,tr,visible,from,target);
   }else{
-   if(r.category)button.title='カテゴリ：'+r.category;
+   button.title=r.name+(r.category?'［'+r.category+'］':'')+'を編集';
    button.addEventListener('click',()=>edit(r));
   }
   cell.append(button);label.append(cell);
   const track=el('td');track.colSpan=months;track.className='track';
   const bar=el('button');bar.type='button';bar.className='bar';
-  const c=rowColors(r);
   bar.style.setProperty('--bg',c[0]);bar.style.setProperty('--fg',c[1]);
   bar.title=r.name+(r.category?'［'+r.category+'］':'')+'：'+(r.dateStart?r.dateStart+'〜'+r.dateEnd:format(r.start,r.end));
   bar.setAttribute('aria-label',bar.title+'を編集');bar.addEventListener('click',()=>edit(r));
