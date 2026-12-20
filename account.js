@@ -30,7 +30,7 @@ if(!res.ok)throw Error();
   $('authSignout').hidden=!user;$('authLoading').hidden=true;
   if(user)$('authTitle').textContent=user.emailVerified?'ログイン':'メールアドレスを確認';
   $('newSignout').hidden=!user;$('verifyAgain').hidden=!user||user.emailVerified;
-  $('profileNameForm').hidden=!user?.emailVerified||!!user.displayName;
+  $('openProfileName').hidden=!user?.emailVerified;
  }
  let authSeq=0;
  onAuthStateChanged(auth,async user=>{
@@ -80,15 +80,29 @@ if(!res.ok)throw Error();
   });
  };
  $('verifyAgain').onclick=()=>run($('verifyAgain'),async()=>{if(auth.currentUser){await sendEmailVerification(auth.currentUser,verificationSettings);notice('確認メールを再送しました。確認後に「続行」でアプリに戻れます。');}});
- $('profileNameForm').onsubmit=e=>{
+ const profileDialog=$('profileNameDialog'),profileName=$('profileName'),profileNotice=$('profileNameNotice'),saveProfile=$('saveProfileName');
+ $('openProfileName').onclick=()=>{
+  const user=auth.currentUser;
+  if(!user?.emailVerified)return;
+  const menu=$('accountMenu');
+  menu.open=false;menu.querySelector('summary').focus();
+  profileName.value=user.displayName||'';profileNotice.textContent='';
+  profileDialog.showModal();profileName.focus();profileName.select();
+ };
+ $('cancelProfileName').onclick=()=>profileDialog.close();
+ profileName.oninput=()=>{profileNotice.textContent='';};
+ $('profileNameForm').onsubmit=async e=>{
   e.preventDefault();
-  return run(e.currentTarget.querySelector('button'),async()=>{
-   const user=auth.currentUser,displayName=$('profileName').value.trim();
-   if(!user?.emailVerified||!displayName)return;
-   await updateProfile(user,{displayName});
-   window.ganttAuthBridge.name(displayName);
-   $('profileNameForm').hidden=true;
-  });
+  const user=auth.currentUser,displayName=profileName.value.trim();
+  if(saveProfile.disabled||!user?.emailVerified)return;
+  if(!displayName){profileNotice.textContent='ユーザー名を入力してください。';profileName.focus();return;}
+  saveProfile.disabled=true;profileNotice.textContent='';
+  try{
+   if(displayName!==user.displayName)await updateProfile(user,{displayName});
+   if(auth.currentUser===user)window.ganttAuthBridge.name(displayName);
+   profileDialog.close();
+  }catch{profileNotice.textContent='ユーザー名を保存できませんでした。もう一度お試しください。';}
+  finally{saveProfile.disabled=false;}
  };
  for(const id of ['newSignout','authSignout']){
   $(id).onclick=()=>run($(id),async()=>{await signOut(auth);window.ganttAuthBridge.clear();location.reload();});

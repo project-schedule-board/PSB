@@ -13,7 +13,9 @@
 body{margin:0}
 main{max-width:1240px;margin:auto;padding:clamp(18px,4.5vw,64px) clamp(14px,4vw,52px)}
 .logout{display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:.875rem;font-weight:500;border:1px solid #aac1c7;border-radius:8px;background:white;color:inherit;padding:.55em .8em;min-height:42px;text-decoration:none;white-space:nowrap}.logout:hover{background:#e6f3f2}
-#profileNameForm{display:flex;gap:8px;align-items:end;padding:12px;max-width:440px}
+#profileNameForm{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:0;margin:0;border:0}
+#profileNameNotice{font-size:.875rem;color:#772e20}
+#profileNameNotice:empty{display:none}
 .itemLabel{display:flex;align-items:center;gap:8px;padding-left:12px}
 .itemCheck{width:1.125rem;height:1.125rem;min-height:0;margin:0;flex:0 0 auto;accent-color:var(--ink);cursor:pointer}
 .rowTitle .itemName{padding-left:2px}
@@ -104,16 +106,20 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 .auth-shell{min-height:100svh;max-width:none;display:grid;place-items:center;background:#fff}
 .auth-card{width:min(100%,368px)}
 .auth-card h1{text-align:center;font-size:clamp(1.25rem,5vw,1.55rem);letter-spacing:-.035em;margin-bottom:12px}
-/* Keep timeline controls prominent, with a compact secondary sign-out action. */
-.view-options{display:grid;grid-template-columns:minmax(96px,1.15fr) minmax(72px,.9fr) minmax(90px,1fr);grid-template-rows:auto auto minmax(48px,auto);align-items:center;gap:5px 8px}
-.view-options label{font-size:1rem;grid-row:2}
+/* Keep the account button beside the timeline controls. */
+.view-options{display:grid;grid-template-columns:minmax(96px,1.15fr) minmax(72px,.9fr) minmax(90px,1fr) minmax(90px,auto);grid-template-rows:auto minmax(48px,auto);align-items:center;gap:5px 8px}
+.view-options label{font-size:1rem;grid-row:1}
 .view-options label[for="year"]{grid-column:1/3}
 .view-options label[for="span"]{grid-column:3}
 .view-options #year{grid-column:1}.view-options #viewMonth{grid-column:2}.view-options #span{grid-column:3}
-.view-options select{grid-row:3;align-self:stretch;min-width:0;width:100%;font-size:1.0625rem;min-height:48px;padding:.5em .65em}
-.view-options .account-top{grid-row:1;grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0}
-.view-options .logout{font-size:.8125rem;font-weight:500;min-height:32px;padding:3px 8px;border-radius:6px;flex:none;margin-inline-start:auto}
-.view-options .account-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:1rem;line-height:1.25}
+.view-options select{grid-row:2;align-self:stretch;min-width:0;width:100%;font-size:1.0625rem;min-height:48px;padding:.5em .65em}
+.account-top{grid-row:2;grid-column:4;position:relative;min-width:0;justify-self:end}
+.account-top summary{display:flex;align-items:center;gap:7px;max-width:11rem;min-height:42px;padding:5px 10px;border:1px solid #aac1c7;border-radius:8px;background:white;color:var(--ink);font-size:.9rem;font-weight:650;cursor:pointer;list-style:none}
+.account-top summary::-webkit-details-marker{display:none}
+.account-top summary:hover,.account-top[open] summary{background:#e6f3f2}
+.account-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-menu{position:absolute;z-index:12;right:0;top:calc(100% + 5px);display:grid;gap:2px;min-width:10.5rem;padding:5px;background:white;border:1px solid var(--line);border-radius:9px;box-shadow:0 4px 18px #142c3726}
+.account-menu button,.account-menu .logout{display:block;text-align:left;width:100%;border:0;min-height:38px;padding:5px 9px;font-size:.875rem;font-weight:550}
 #board .brand-title{display:flex;align-items:center;gap:12px}
 .auth-card .brand-title{display:flex;align-items:center;justify-content:center;gap:10px}
 .brand-icon{width:32px;height:32px;flex:0 0 32px;color:var(--ink)}
@@ -346,7 +352,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 .mobile-agenda{display:none}
 @media(max-width:700px){
  #plannerBody>.chart,#plannerBody>#outsideOpen,#plannerBody>#boardSummary,#plannerBody .outside-toggle,#plannerBody .outside-drag-tip{display:none!important}
- #board .view-options{display:block}
+ #board .view-options{display:flex;justify-content:flex-end}
  #board .view-options label,#board .view-options select{display:none}
  #mobileAgenda{display:grid;gap:13px;order:2}
  #plannerBody #undatedOpen{order:4}
@@ -394,13 +400,17 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <main id="board" hidden>
 <header>
 <div><h1 class="brand-title"><svg class="brand-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><rect x="2.5" y="3.5" width="27" height="25" rx="5" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h26m-16 0v18m6-18v18" stroke="currentColor" stroke-width="1.1" opacity=".34"/><path d="M8 15h9m-4 4.5h11m-7 4.5h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Project Schedule Board</span></h1></div>
-<div class="view-options"><div class="account-top"><span id="session" class="account-name" hidden></span><a id="signout" class="logout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>ログアウト</a><button id="newSignout" class="logout" type="button" hidden>ログアウト</button></div><label for="year">表示開始</label><select id="year" aria-label="表示開始年"></select><select id="viewMonth" aria-label="表示開始月"></select><label for="span">表示期間</label><select id="span"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select></div>
+<div class="view-options"><label for="year">表示開始</label><select id="year" aria-label="表示開始年"></select><select id="viewMonth" aria-label="表示開始月"></select><label for="span">表示期間</label><select id="span"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select><details id="accountMenu" class="account-top" hidden><summary><span id="session" class="account-name">アカウント</span><span aria-hidden="true">⌄</span></summary><div class="account-menu"><button id="openProfileName" type="button" hidden>ユーザー名を変更</button><a id="signout" class="logout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>ログアウト</a><button id="newSignout" type="button" hidden>ログアウト</button></div></details></div>
 </header>
 
-<form id="profileNameForm" hidden>
+<dialog id="profileNameDialog" class="tag-manager" aria-labelledby="profileNameTitle">
+<div class="tag-manager-head"><h2 id="profileNameTitle">ユーザー名を変更</h2></div>
+<form id="profileNameForm">
 <label>ユーザー名<input id="profileName" type="text" autocomplete="nickname" maxlength="40" required></label>
-<button type="submit">保存</button>
+<p id="profileNameNotice" role="status"></p>
+<div class="tag-manager-actions"><button id="cancelProfileName" type="button">キャンセル</button><button id="saveProfileName" class="primary" type="submit">保存</button></div>
 </form>
+</dialog>
 <button id="legacyImport" type="button" hidden>このブラウザの旧データを取り込む</button>
 <div id="plannerBody">
 <form id="form" hidden>
@@ -422,7 +432,7 @@ col.project{width:155px}table{min-width:var(--mobile-width,730px)}
 <button id="save" class="primary" type="submit">追加</button>
 <button id="cancel" type="button" hidden>取消</button>
 </form>
-<div class="chart-controls"><button id="mobileEditorToggle" type="button" class="primary" aria-expanded="false" aria-controls="form">＋ 予定を追加</button><label class="hide-completed"><input id="showCompleted" type="checkbox" autocomplete="off" aria-controls="timeline mobileAgenda undatedList">完了した予定も表示</label><label class="hide-completed outside-toggle"><input id="showOutside" type="checkbox" aria-controls="outsideOpen" checked>期間外の未完了を表示</label><details id="boardHelp" class="board-help"><summary>使い方</summary><div class="board-help-panel"><ul>
+<div class="chart-controls"><button id="mobileEditorToggle" type="button" class="primary" aria-expanded="false" aria-controls="form">＋ 予定を追加</button><label class="hide-completed"><input id="showCompleted" type="checkbox" autocomplete="off" aria-controls="timeline mobileAgenda undatedList">完了したプロジェクトも表示</label><label class="hide-completed outside-toggle"><input id="showOutside" type="checkbox" aria-controls="outsideOpen" checked>期間外の未完了プロジェクトを表示</label><details id="boardHelp" class="board-help"><summary>使い方</summary><div class="board-help-panel"><ul>
 <li>名前かバーを押すと、予定を編集できます。</li>
 <li>時期が決まっていない予定は「時期未定」で追加できます。</li>
 <li class="board-help-desktop">名前を上下にドラッグすると、並べ替えられます。</li>
@@ -494,7 +504,9 @@ function showBoard(show){
  $('board').hidden=!show;$('authScreen').hidden=show;
  if(!show){report('');$('boardHelp').open=false;}
 }
-function showAccountName(){const n=$('session');const value=displayName.trim();const greeting=value?value+'さん、こんにちは。':'こんにちは。';n.textContent=greeting;n.title=greeting;n.hidden=false;}
+function showAccountName(){const n=$('session'),name=displayName.trim()||'アカウント';n.textContent=name;n.title=name;$('accountMenu').hidden=false;}
+document.addEventListener('pointerdown',e=>{const menu=$('accountMenu');if(menu.open&&!menu.contains(e.target))menu.open=false;});
+$('accountMenu').addEventListener('keydown',e=>{if(e.key==='Escape'&&$('accountMenu').open){$('accountMenu').open=false;$('accountMenu').querySelector('summary').focus();}});
 try{
  const data=JSON.parse(localStorage.getItem('tsuki-gantt.v1')||'null');
  if(Array.isArray(data?.rows)&&data.rows.length)legacy=data.rows.filter(r=>r&&typeof r.name==='string'&&typeof r.id==='string'&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start<=r.end);
@@ -1783,7 +1795,7 @@ reset();$('empty').textContent='予定を読み込んでいます…';render();
 window.ganttAuthBridge={
  load:async(tokenSource,name)=>{getDedicatedToken=tokenSource;displayName=name||'';account='';rows=[];rev=0;showBoard(false);$('form').hidden=true;render();return boot();},
  name:(name)=>{displayName=name||'';if(account)showAccountName();},
- clear:()=>{loadSeq++;getDedicatedToken=null;displayName='';$('session').textContent='';$('session').hidden=true;rows=[];account='';rev=0;showBoard(false);$('form').hidden=true;$('legacyImport').hidden=true;reset();render();}
+ clear:()=>{loadSeq++;getDedicatedToken=null;displayName='';$('accountMenu').open=false;$('accountMenu').hidden=true;if($('profileNameDialog').open)$('profileNameDialog').close();rows=[];account='';rev=0;showBoard(false);$('form').hidden=true;$('legacyImport').hidden=true;reset();render();}
 };
 if(false)boot();
 else{
@@ -1791,5 +1803,5 @@ else{
  
 }
 </script>
-<script type="module" src="./account.js?v=3"></script>
+<script type="module" src="./account.js?v=4"></script>
 </html>
